@@ -80,10 +80,10 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "av-proyeccion", AUDIOVISUALES, "Falla de proyección",
     "El proyector, la pantalla o la señal de video no funcionan.",
-    ["proyector", "proyeccion", "retroproyector", "pantalla", "video"],
+    ["proyector", "proyeccion", "retroproyector", "pantalla", "video", "televisor", "tv", "hdmi", "control", "control remoto"],
     ["el proyector no funciona", "no proyecta", "no se ve la pantalla", "falla el retroproyector", "no sale imagen"],
     ["proyektor", "no proyekta", "pantalla en blanco"],
-    ["tv", "hdmi"],
+    ["tv", "hdmi", "televisor"],
     ["hdmi", "cable", "aula", "salon", "computadora", "laptop", "control remoto", "imagen", "entra"],
     ["internet", "impresora", "sillas", "marcacion"],
     5, 10,
@@ -102,7 +102,7 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "hw-equipo-no-enciende", HARDWARE, "Equipo que no enciende",
     "Una laptop, computadora o equipo no arranca o se apaga.",
-    ["laptop", "computadora", "pc", "equipo", "encender", "portatil"],
+    ["laptop", "computadora", "pc", "equipo", "equipos", "encender", "portatil", "computo"],
     ["la laptop no enciende", "el equipo no arranca", "la computadora no prende", "se apaga sola", "no boots"],
     ["mi kaptop no enciende", "la compu no prende", "el pc no enciende"],
     ["pc", "compu"],
@@ -124,7 +124,7 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "sw-acceso-plataforma", SOFTWARE, "Acceso a sistemas y plataformas",
     "El usuario no puede entrar a una plataforma institucional o al correo.",
-    ["plataforma", "sistema", "jaguar", "correo", "acceso", "password"],
+    ["plataforma", "sistema", "jaguar", "correo", "buzon", "password", "clave"],
     ["no puedo entrar a la plataforma", "falla el acceso al sistema", "no puedo abrir mi correo", "no acepta mi password", "no puedo ingresar a jaguar"],
     ["no ingreso a jaguar", "clave no funciona", "correo institucional no abre"],
     ["sjs"],
@@ -157,10 +157,10 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "asist-marcacion", ASISTENCIA, "Marcación de ingreso o salida",
     "No se pudo registrar la marcación de entrada o salida.",
-    ["marcacion", "asistencia", "ingreso", "salida", "fichaje", "firmar"],
+    ["marcacion", "asistencia", "ingreso", "salida", "fichaje", "firmar", "marcar"],
     ["no pude marcar mi ingreso", "no registra mi salida", "falla la marcacion", "no puedo firmar la asistencia", "no aparece mi ingreso"],
-    ["no pude marcar", "marcaje no funciona", "no firmo salida"],
-    ["marcaje"],
+    ["no pude marcar", "marcaje no funciona", "no firmo salida", "marcaccion"],
+    ["marcaje", "marcaccion"],
     ["ingreso", "salida", "asistencia", "reloj", "sistema", "regularizar", "hoy"],
     ["internet", "proyector", "impresora", "sillas"],
     4, 8,
@@ -168,7 +168,7 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "infra-corriente", ELECTRICIDAD, "Falta de energía eléctrica",
     "No hay corriente, el tomacorriente falla o hay problemas de instalación.",
-    ["corriente", "electricidad", "tomacorriente", "enchufe", "energia"],
+    ["corriente", "electricidad", "tomacorriente", "enchufe", "energia", "luz"],
     ["no hay corriente en el aula", "no funciona el tomacorriente", "se corto la luz", "no hay energia", "el enchufe no da corriente"],
     ["sin corriente", "no hay luz", "toma corriente malo"],
     [],
@@ -179,10 +179,10 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "op-apertura", ACCESO, "Apertura de ambientes",
     "Se solicita abrir un aula, laboratorio u otro ambiente.",
-    ["apertura", "abrir", "aula", "laboratorio", "acceso"],
+    ["apertura", "laboratorio", "llave", "cerrada", "cerrado"],
     ["el aula esta cerrada", "necesito que abran el laboratorio", "no puedo entrar al salon", "solicito apertura del aula"],
-    ["abrir el lab", "aula cerrada", "no puedo ingresar al laboratorio"],
-    ["lab"],
+    ["abrir el lab", "aula cerrada", "no puedo ingresar al laboratorio", "aperturar", "apertura del laboratorio"],
+    ["lab", "aperturar"],
     ["aula", "salon", "laboratorio", "llave", "cerrado", "acceso", "ambiente"],
     ["internet", "proyector", "impresora", "plataforma"],
     4, 8,
@@ -190,7 +190,7 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "op-mobiliario", MOBILIARIO, "Mobiliario y materiales",
     "Faltan sillas, taburetes, materiales u otros bienes del ambiente.",
-    ["sillas", "taburetes", "mobiliario", "materiales", "mesas"],
+    ["sillas", "silla", "asientos", "asiento", "taburetes", "taburete", "mobiliario", "materiales", "mesas"],
     ["faltan sillas en el aula", "no hay taburetes", "hace falta material", "faltan mesas"],
     ["falta sillas", "sin sillas"],
     [],
@@ -201,7 +201,7 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "op-programacion", LABORATORIOS, "Programación de laboratorios",
     "Solicitud de uso, programación o reserva de laboratorios.",
-    ["programacion", "reserva", "laboratorio", "horario", "rol"],
+    ["programacion", "reserva", "laboratorio", "horario", "rol", "espacio", "computo"],
     ["solicito programacion de laboratorio", "necesito reservar el laboratorio", "requiero horario de laboratorio", "pido el rol de laboratorio"],
     ["reservar lab", "programar laboratorio"],
     ["lab"],
@@ -212,7 +212,7 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "op-limpieza", LIMPIEZA, "Limpieza y ambiente",
     "Condiciones de limpieza, ruido o ambiente inadecuado.",
-    ["limpieza", "ruido", "ambiente", "suciedad", "basura"],
+    ["limpieza", "ruido", "ambiente", "suciedad", "basura", "ventilador"],
     ["falta limpieza en el aula", "hay mucho ruido", "el ambiente esta sucio", "no recogieron la basura"],
     ["sin limpieza", "mucho ruido"],
     [],
@@ -223,7 +223,7 @@ export const SEED_CONCEPTS: Concept[] = [
   concept(
     "seg-riesgo", SEGURIDAD, "Riesgo sanitario o de seguridad",
     "Situaciones que representan riesgo para la salud o la seguridad.",
-    ["mercurio", "dengue", "zancudos", "riesgo", "seguridad", "derrame"],
+    ["mercurio", "dengue", "zancudos", "riesgo", "seguridad", "derrame", "olor", "gas", "humo"],
     ["hay derrame de mercurio", "hay riesgo de dengue", "hay muchos zancudos", "hay una situacion de riesgo"],
     ["derrame de mercurio", "muchos zancudos"],
     [],

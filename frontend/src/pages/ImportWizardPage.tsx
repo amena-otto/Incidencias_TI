@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, FileText, MessageSquareText, Search, Uploa
 import { useAuth } from "../auth/AuthContext";
 import { api, errorMessage, query } from "../lib/api";
 import {
-  INCLUSION_LABELS, type Category, type CommitResult, type ExcludedMessage,
+  INCLUSION_LABELS, type Category, type CommitResult, type ContextOrigin, type ExcludedMessage,
   type ImportPreview, type InclusionStatus, type PreviewCandidate, type Teacher,
 } from "../lib/types";
 import {
@@ -17,6 +17,18 @@ import {
 type CandidatePatch = Partial<PreviewCandidate>;
 
 type CandidateFilter = "" | InclusionStatus | "duplicado";
+
+const ORIGIN_LABELS: Record<ContextOrigin, string> = {
+  SOLUCION_REAL: "solución real de WhatsApp",
+  PLANTILLA_GENERICA: "plantilla genérica (no prueba resolución)",
+  REVISION_MANUAL: "revisión manual",
+};
+
+function originHint(candidate: PreviewCandidate): string | undefined {
+  if (!candidate.contextOrigin) return undefined;
+  const template = candidate.contextTemplateId ? ` · ${candidate.contextTemplateId}` : "";
+  return `Origen: ${ORIGIN_LABELS[candidate.contextOrigin]}${template}`;
+}
 
 const STATUS_FILTERS: Array<{ value: CandidateFilter; label: string }> = [
   { value: "", label: "Todos los estados" },
@@ -527,7 +539,7 @@ function CandidateDetail({ candidate, categories, teachers, onClose, onPatch }: 
               <option key={category.id} value={category.name}>{category.name}</option>)}
           </select>
         </Field>
-        <Field label="Contextualización">
+        <Field label="Contextualización" hint={originHint(candidate)}>
           <TextArea rows={3} value={candidate.contextualization}
             onChange={(event) => onPatch({ contextualization: event.target.value })} />
         </Field>

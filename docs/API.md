@@ -124,7 +124,9 @@ curl -X PATCH http://localhost:3001/api/incidents/<uuid> \
 | `POST` | `/api/classifier/concepts` | `config:write` | Crea concepto del diccionario |
 | `PATCH` | `/api/classifier/concepts/:key` | `config:write` | Edita concepto y registra versión |
 | `POST` | `/api/classifier/concepts/:key/synonyms` | `config:write` | Agrega sinónimos sin duplicar |
-| `GET` | `/api/classifier/feedback?limit=200` | `config:write` | Correcciones humanas registradas |
+| `GET` | `/api/classifier/templates` | `config:write` | Catálogo configurable de plantillas de contextualización |
+| `PATCH` | `/api/classifier/templates/:key` | `config:write` | Edita texto o estado de una plantilla (sólo próximas importaciones) |
+| `GET` | `/api/classifier/feedback?limit=200` | `config:write` | Correcciones humanas de categoría y de plantilla |
 | `GET` | `/api/classifier/suggestions` | `config:write` | Sugerencias pendientes y resueltas |
 | `POST` | `/api/classifier/suggestions/generate` | `config:write` | Genera sugerencias desde correcciones repetidas |
 | `PATCH` | `/api/classifier/suggestions/:id` | `config:write` | Aprueba o rechaza una sugerencia; no activa reglas |
@@ -236,9 +238,11 @@ Resumen de `data` (simplificado; se omiten campos repetidos):
       "originalMessage": "No tengo conexión a Internet en el laboratorio",
       "categoryLabel": "TI · Redes e Internet",
       "requestType": "ti",
-      "contextualization": "",
+      "contextualization": "Solicitud de conectividad registrada para seguimiento",
+      "contextOrigin": "PLANTILLA_GENERICA",
+      "contextTemplateId": "red",
       "confidence": "alta",
-      "explanation": "Regla concreta: conexión + Internet",
+      "explanation": "[V4.1.0|V4.1.0-seed|V4.1.0-plantillas|PLANTILLA_GENERICA] Palabras clave «internet» → TI · Redes e Internet (puntuación 5).",
       "matchedCategories": ["TI · Redes e Internet"],
       "ambiguous": false,
       "selected": true,
@@ -340,7 +344,12 @@ Respuesta `201`:
 
 **Contrato de seguridad:** la petición no puede inventar mensaje, fecha, remitente, confianza ni huella. El servidor recupera el candidato original por `candidateId`; sólo acepta una categoría activa y un docente existente, y valida los límites de contextualización. La incidencia persistida conserva el `categoryLabel` revisado y deriva `requestType`/`categoryId` en el servidor, sin aceptarlos del cliente. Si el token expiró o ya se consumió, responde `410 EXPIRED`. Si el hash de contenido ya fue importado, responde `409 CONFLICT` sin guardar duplicados.
 
-Cuando V4 está activo, si una fila confirmada cambia la categoría que tenía en la previsualización, el servidor registra automáticamente una entrada en `classifier_feedback` con el texto original, la versión del clasificador y del diccionario, los conceptos detectados y el revisor. Esta corrección **no crea ni activa reglas globales**.
+Cuando V4 está activo, el servidor registra correcciones humanas al confirmar la importación:
+
+- Si cambia la **categoría**, registra una entrada en `classifier_feedback` con texto original, hash, conceptos, regla, revisor, versiones de motor y diccionario, origen del contexto y plantilla sugerida/corregida.
+- Si cambia el **texto de contextualización**, registra una entrada en `classifier_template_feedback` (`app_settings`) con texto sugerido → corregido, categoría, origen y revisor.
+
+Ninguna corrección crea ni activa reglas globales ni plantillas por sí sola: las propuestas quedan como sugerencias pendientes y rigen sólo para próximas importaciones tras aprobación y edición explícita. El origen del texto (`SOLUCION_REAL`, `PLANTILLA_GENERICA` o `REVISION_MANUAL`) se muestra de forma discreta en el preview y es editable en el drawer de detalle.
 
 `POST /api/incidents/bulk` acepta el mismo cuerpo y aplica exactamente el mismo servicio. No es una ruta para guardar registros arbitrarios.
 
@@ -455,9 +464,9 @@ La importación Excel sigue el mismo patrón de dos fases:
 }
 ```
 
-`classifierEngine` es `v4` (por defecto) o `v3` (línea base). Cambiarlo afecta sólo a nuevas previsualizaciones: **no reclasifica incidencias confirmadas**. `tiScope` se fusiona con la configuración actual y se valida en el servidor; no elimina categorías del catálogo.
+`classifierEngine` es `v4` (por defecto) o `v3` (línea base). Cambiarlo afecta sólo a nuevas previsualizaciones: **no reclasifica incidencias confirmadas**. `contextWindowMinutes` configura V3; V4 siempre usa `contextWindowMinutesV4: 10` como límite duro. `tiScope` se fusiona con la configuración actual y se valida en el servidor; no elimina categorías del catálogo.
 
-`GET /api/config` devuelve timezone, ventana, tamaño de carga, entorno, versión, `classifierEngine`, `classifierVersion`, `dictionaryVersion`, `dictionarySource` (`neon` o `memoria`), `tiScope` y `capabilities` (`classifierV4: true`, `localStatisticalModel: false`, `googleDrive` según credenciales).
+`GET /api/config` devuelve timezone, ventana, `contextWindowMinutesV4` (fijo en 10), tamaño de carga, entorno, versión, `classifierEngine`, `classifierVersion`, `dictionaryVersion`, `dictionarySource` (`neon` o `memoria`), `templatesVersion`, `tiScope` y `capabilities` (`classifierV4: true`, `localStatisticalModel: false`, `googleDrive` según credenciales).
 
 ## 10. Clasificador V4
 
@@ -469,8 +478,9 @@ Todas las rutas `/api/classifier` exigen sesión. Las operaciones de diccionario
 
 ```json
 {
-  "classifierVersion": "V4.0.0",
-  "dictionaryVersion": "V4.0.0-seed",
+  "classifierVersion": "V4.1.0",
+  "dictionaryVersion": "V4.1.0-seed",
+  "templatesVersion": "V4.1.0-plantillas",
   "storage": "memoria",
   "migrationPending": true,
   "engine": "v4",
@@ -499,11 +509,23 @@ Todas las rutas `/api/classifier` exigen sesión. Las operaciones de diccionario
 
 `PATCH /api/classifier/concepts/:key` acepta los mismos campos de forma parcial; `key` e `id` no se pueden cambiar. `POST /api/classifier/concepts/:key/synonyms` acepta `{ "terms": ["inalámbrico"] }` (1–50 términos) y elimina duplicados. Cada escritura captura una versión nueva del diccionario.
 
+### Plantillas de contextualización
+
+`GET /api/classifier/templates` devuelve `{ "version", "templates": [...], "source" }`. Cada plantilla tiene `key`, `category`, `direction` (`"entrada"`, `"salida"` o `null`), `text`, `active`, `updatedAt` y `version`. `source` es `neon` o `memoria`.
+
+`PATCH /api/classifier/templates/:key` acepta de forma parcial:
+
+```json
+{ "text": "Solicitud de conectividad registrada para seguimiento", "active": true }
+```
+
+Responde la plantilla actualizada con una versión nueva del catálogo y escribe una entrada en `audit_logs`. El cambio rige sólo para próximas importaciones: no reescribe contextualizaciones ya guardadas. Si no hay solución real dentro de los 10 minutos, el motor elige la plantilla activa de la categoría (para marcación, según `direction`); si no hay plantilla aplicable, el texto queda en `REVISION_MANUAL`. Una plantilla **nunca** acredita resolución.
+
 ### Retroalimentación y sugerencias
 
-`GET /api/classifier/feedback?limit=200` devuelve `{ "entries": [...] }` (máximo 500 en servidor). Cada entrada contiene `originalText`, `originalHash`, `suggestedCategory`, `correctedCategory`, `concepts`, `ruleApplied`, `reviewerName`, `reviewedAt`, `classifierVersion` y `dictionaryVersion`.
+`GET /api/classifier/feedback?limit=200` devuelve `{ "entries": [...], "templateEntries": [...] }` (máximo 500 en servidor). Las entradas de categoría contienen `originalText`, `originalHash`, `suggestedCategory`, `correctedCategory`, `concepts`, `ruleApplied`, `reviewerName`, `reviewedAt`, `classifierVersion`, `dictionaryVersion`, `contextOrigin` y `suggestedTemplate`/`correctedTemplate`. Las entradas de plantilla contienen `originalText`, `suggestedText`, `correctedText`, `category`, `contextOrigin`, `reviewerName`, `reviewedAt` y `classifierVersion`.
 
-`POST /api/classifier/suggestions/generate` responde `{ "created": n }` con las propuestas nuevas. Una corrección repetida al menos 3 veces genera una sugerencia `pendiente`; no modifica reglas. `PATCH /api/classifier/suggestions/:id` acepta:
+`POST /api/classifier/suggestions/generate` responde `{ "created": n }` con las propuestas nuevas. Una corrección de categoría o de plantilla repetida al menos 3 veces genera una sugerencia `pendiente` (incluidas las de tipo `plantilla_repetida`); no modifica reglas ni plantillas. `PATCH /api/classifier/suggestions/:id` acepta:
 
 ```json
 { "status": "aprobada", "notes": "Aprobada por revisión humana." }

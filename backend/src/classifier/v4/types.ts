@@ -1,10 +1,13 @@
 import type { Msg } from "../../importer/whatsapp.js";
 import type { Confidence } from "../../db/schema.types.js";
 
-/** Versión inmutable del motor. Se guarda con cada nueva incidencia. */
-export const CLASSIFIER_VERSION = "V4.0.0";
-export const DICTIONARY_VERSION = "V4.0.0-seed";
+/** Versión del motor simplificado: palabras clave + plantillas, sin IA. */
+export const CLASSIFIER_VERSION = "V4.1.0";
+export const DICTIONARY_VERSION = "V4.1.0-seed";
+export const TEMPLATE_CATALOG_VERSION = "V4.1.0-plantillas";
 export const SCOPE_PROFILE = "TI_INSTITUCIONAL";
+/** El contexto real sólo se busca en los 10 minutos posteriores al reporte. */
+export const CONTEXT_WINDOW_MINUTES = 10;
 
 export type Concept = {
   id: string;
@@ -28,6 +31,26 @@ export type Concept = {
 export type DictionarySnapshot = {
   version: string;
   concepts: Concept[];
+  source: "neon" | "memoria";
+};
+
+/** Origen del texto guardado como contextualización. Nunca se infiere resolución de una plantilla. */
+export type ContextOrigin = "SOLUCION_REAL" | "PLANTILLA_GENERICA" | "REVISION_MANUAL";
+
+export type ContextTemplate = {
+  key: string;
+  category: string;
+  /** Dirección de marcación; vacío para el resto de categorías. */
+  direction: "entrada" | "salida" | null;
+  text: string;
+  active: boolean;
+  updatedAt: string;
+  version: string;
+};
+
+export type TemplateCatalog = {
+  version: string;
+  templates: ContextTemplate[];
   source: "neon" | "memoria";
 };
 
@@ -151,6 +174,10 @@ export type ConversationAnalysis = {
 
 export type Contextualization = {
   text: string;
+  origin: ContextOrigin;
+  templateKey: string | null;
+  /** Sólo una solución real detectada en WhatsApp permite afirmar resolución. */
+  resolved: boolean;
   facts: string[];
   inferences: string[];
   evidence: Array<{ messageId: string; position: number; date: string; time: string }>;
@@ -193,6 +220,9 @@ export type FeedbackEntry = {
   reviewedAt: string;
   classifierVersion: string;
   dictionaryVersion: string;
+  suggestedTemplate?: string | null;
+  correctedTemplate?: string | null;
+  contextOrigin?: ContextOrigin | null;
 };
 
 export type ClassificationOptions = {
@@ -203,7 +233,7 @@ export type ClassificationOptions = {
   messageIndex?: number;
   scope?: ScopeConfig;
   dictionary?: DictionarySnapshot;
-  statistical?: OptionalStatisticalClassifier | null;
+  templates?: TemplateCatalog;
 };
 
 export type V4Decision = {
@@ -213,4 +243,5 @@ export type V4Decision = {
   contextualization: Contextualization;
   version: string;
   dictionaryVersion: string;
+  templatesVersion: string;
 };

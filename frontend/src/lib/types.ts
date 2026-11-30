@@ -68,6 +68,35 @@ export const INCLUSION_LABELS: Record<InclusionStatus, string> = {
   no_pertinente: "Mensaje no pertinente",
 };
 
+export type ContextOrigin = "SOLUCION_REAL" | "PLANTILLA_GENERICA" | "REVISION_MANUAL";
+
+export type ContextTemplate = {
+  key: string;
+  category: string;
+  direction: "entrada" | "salida" | null;
+  text: string;
+  active: boolean;
+  updatedAt: string;
+  version: string;
+};
+
+export type TemplateCatalog = {
+  version: string;
+  templates: ContextTemplate[];
+  source: "neon" | "memoria";
+};
+
+export type TemplateFeedback = {
+  originalText: string;
+  suggestedText: string;
+  correctedText: string;
+  category: string;
+  contextOrigin: ContextOrigin;
+  reviewerName: string;
+  reviewedAt: string;
+  classifierVersion: string;
+};
+
 export type PreviewCandidate = {
   candidateId: string;
   position: number;
@@ -78,6 +107,9 @@ export type PreviewCandidate = {
   originalMessage: string;
   categoryLabel: string;
   contextualization: string;
+  /** Origen del texto: sólo V4; se muestra en revisión de forma discreta. */
+  contextOrigin?: ContextOrigin;
+  contextTemplateId?: string | null;
   confidence: "alta" | "media" | "baja";
   explanation: string;
   matchedCategories: string[];
@@ -296,6 +328,7 @@ export type ClassifierConcept = {
 export type ClassifierOverview = {
   classifierVersion: string;
   dictionaryVersion: string;
+  templatesVersion: string;
   storage: "neon" | "memoria";
   migrationPending: boolean;
   engine: ClassifierEngine;
@@ -318,6 +351,9 @@ export type ClassifierFeedback = {
   reviewedAt: string;
   classifierVersion: string;
   dictionaryVersion: string;
+  suggestedTemplate?: string | null;
+  correctedTemplate?: string | null;
+  contextOrigin?: ContextOrigin | null;
 };
 
 export type ClassifierSuggestion = {

@@ -12,7 +12,8 @@ import { boundedText, limaDateTime, sanitizeFilename, sha256 } from "../lib/vali
 import { classify } from "../classifier/rules.js";
 import { classifyV4 } from "../classifier/v4/adapter.js";
 import { feedbackRepository } from "../classifier/v4/repository.js";
-import { CLASSIFIER_VERSION } from "../classifier/v4/types.js";
+import { templateFeedbackRepository } from "../classifier/v4/templates.js";
+import { CLASSIFIER_VERSION, type ContextOrigin } from "../classifier/v4/types.js";
 import type { ScopeStatus } from "../classifier/ti-scope.js";
 import { detectRole } from "../classifier/message-kind.js";
 import { parseConversation } from "../importer/whatsapp.js";
@@ -29,6 +30,9 @@ export type PreviewCandidate = {
   originalMessage: string;
   categoryLabel: string;
   contextualization: string;
+  /** Trazabilidad del texto (V4). V3 no informa origen. */
+  contextOrigin?: ContextOrigin;
+  contextTemplateId?: string | null;
   confidence: Confidence;
   explanation: string;
   matchedCategories: string[];
@@ -174,6 +178,8 @@ export async function createImportPreview(input: {
       originalMessage: row.originalMessage,
       categoryLabel: row.categoryLabel,
       contextualization: row.contextualization,
+      contextOrigin: row.contextOrigin,
+      contextTemplateId: row.contextTemplateId ?? null,
       confidence: row.confidence,
       explanation: row.explanation,
       matchedCategories: row.matchedCategories,
@@ -304,11 +310,22 @@ export async function createImportPreview(input: {
 
 type StoredPreview = Omit<ImportPreview, "token">;
 
-function classifierMetadata(explanation: string): { classifierVersion: string; dictionaryVersion: string } {
-  const match = /\[([^\]|]+)\|([^\]]+)\]/.exec(explanation);
+function classifierMetadata(explanation: string): {
+  classifierVersion: string;
+  dictionaryVersion: string;
+  templatesVersion: string;
+  contextOrigin: ContextOrigin | null;
+} {
+  // Formato V4: [motor|diccionario|plantillas|origen]; V3 conserva [motor|diccionario].
+  const match = /\[([^\]|]*)\|([^\]|]*)(?:\|([^\]|]*))?(?:\|([^\]]*))?\]/.exec(explanation);
+  const origin = match?.[4];
   return {
-    classifierVersion: match?.[1] ?? CLASSIFIER_VERSION,
-    dictionaryVersion: match?.[2] ?? "desconocida",
+    classifierVersion: match?.[1] || CLASSIFIER_VERSION,
+    dictionaryVersion: match?.[2] || "desconocida",
+    templatesVersion: match?.[3] || "desconocida",
+    contextOrigin: origin === "SOLUCION_REAL" || origin === "PLANTILLA_GENERICA" || origin === "REVISION_MANUAL"
+      ? origin
+      : null,
   };
 }
 
@@ -316,37 +333,61 @@ function detectedConcepts(explanation: string): string[] {
   return [...new Set([...explanation.matchAll(/Concepto «([^»]+)»/g)].map((match) => match[1]))];
 }
 
-async function recordCategoryFeedback(
+async function recordHumanFeedback(
   rows: Array<PreviewCandidate & { selected: boolean }>,
   originals: Map<string, PreviewCandidate>,
   actorId: string | undefined,
   importId: string | null,
 ): Promise<void> {
-  const corrections = rows.filter((row) => row.selected && originals.has(row.candidateId)
-    && originals.get(row.candidateId)!.categoryLabel !== row.categoryLabel);
-  if (!corrections.length) return;
+  const reviewed = rows.filter((row) => row.selected && originals.has(row.candidateId));
+  if (!reviewed.length) return;
   const reviewer = actorId
     ? (await db.select({ fullName: profiles.fullName }).from(profiles).where(eq(profiles.id, actorId)).limit(1))[0]
     : undefined;
-  for (const row of corrections) {
+  const reviewerName = reviewer?.fullName ?? "revisor no identificado";
+
+  for (const row of reviewed) {
     const original = originals.get(row.candidateId)!;
     const metadata = classifierMetadata(original.explanation);
-    await feedbackRepository.record({
-      originalText: row.originalMessage,
-      originalHash: sha256(row.originalMessage),
-      suggestedCategory: original.categoryLabel,
-      correctedCategory: row.categoryLabel,
-      reason: "Corrección humana al confirmar la importación.",
-      concepts: detectedConcepts(original.explanation),
-      ruleApplied: detectedConcepts(original.explanation).join(" + ") || "sin concepto",
-      reviewerId: actorId ?? null,
-      reviewerName: reviewer?.fullName ?? "revisor no identificado",
-      reviewedAt: new Date().toISOString(),
-      classifierVersion: metadata.classifierVersion,
-      dictionaryVersion: metadata.dictionaryVersion,
-      candidateId: row.candidateId,
-      importId,
-    });
+    const categoryChanged = original.categoryLabel !== row.categoryLabel;
+    const templateChanged = Boolean(row.contextualization) && row.contextualization !== original.contextualization;
+
+    if (categoryChanged) {
+      await feedbackRepository.record({
+        originalText: row.originalMessage,
+        originalHash: sha256(row.originalMessage),
+        suggestedCategory: original.categoryLabel,
+        correctedCategory: row.categoryLabel,
+        reason: "Corrección humana al confirmar la importación.",
+        concepts: detectedConcepts(original.explanation),
+        ruleApplied: detectedConcepts(original.explanation).join(" + ") || "sin concepto",
+        reviewerId: actorId ?? null,
+        reviewerName,
+        reviewedAt: new Date().toISOString(),
+        classifierVersion: metadata.classifierVersion,
+        dictionaryVersion: metadata.dictionaryVersion,
+        suggestedTemplate: original.contextTemplateId ?? null,
+        correctedTemplate: templateChanged ? row.contextualization : null,
+        contextOrigin: original.contextOrigin ?? metadata.contextOrigin ?? null,
+        candidateId: row.candidateId,
+        importId,
+      });
+    }
+
+    // La edición del texto de contexto se registra como corrección de plantilla.
+    // Nunca modifica la plantilla del catálogo ni aplica cambios retroactivos.
+    if (templateChanged) {
+      await templateFeedbackRepository.record({
+        originalText: row.originalMessage,
+        suggestedText: original.contextualization,
+        correctedText: row.contextualization,
+        category: row.categoryLabel,
+        contextOrigin: original.contextOrigin ?? metadata.contextOrigin ?? "REVISION_MANUAL",
+        reviewerName,
+        reviewedAt: new Date().toISOString(),
+        classifierVersion: metadata.classifierVersion,
+      });
+    }
   }
 }
 
@@ -480,6 +521,8 @@ export async function commitImport(token: string, incoming: CommitRow[], actorId
           sourceName: preview.sourceName,
           suggestedStatus: row.suggestedStatus,
           contextualization: row.contextualization || null,
+          contextOrigin: row.contextOrigin ?? null,
+          contextTemplateId: row.contextTemplateId ?? null,
           teacherId: row.teacherId ?? null,
           responsesAssociated: row.responses.length,
         },
@@ -499,6 +542,6 @@ export async function commitImport(token: string, incoming: CommitRow[], actorId
     throw errors.conflict("Esta conversación ya fue importada. No se guardaron registros duplicados.", result);
   }
   // Las correcciones se registran sólo tras un commit válido; nunca crean reglas globales.
-  await recordCategoryFeedback(finalRows, byId, actorId, result.importId);
+  await recordHumanFeedback(finalRows, byId, actorId, result.importId);
   return result;
 }

@@ -8,6 +8,7 @@ import { normalizeForAnalysis } from "../classifier/v4/normalize.js";
 import {
   dictionaryRepository, feedbackRepository, suggestionRepository,
 } from "../classifier/v4/repository.js";
+import { templateFeedbackRepository, templateRepository } from "../classifier/v4/templates.js";
 import { CLASSIFIER_VERSION } from "../classifier/v4/types.js";
 import type { Concept } from "../classifier/v4/types.js";
 import { getClassifierEngine, getTiScopeConfig } from "../services/settings.js";
@@ -44,12 +45,13 @@ async function findConcept(key: string): Promise<Concept> {
 }
 
 r.get("/", asyncHandler(async (_req, res) => {
-  const [dictionary, engine, scope, versions] = await Promise.all([
-    dictionaryRepository.snapshot(), getClassifierEngine(), getTiScopeConfig(), dictionaryRepository.versions(),
+  const [dictionary, catalog, engine, scope, versions] = await Promise.all([
+    dictionaryRepository.snapshot(), templateRepository.snapshot(), getClassifierEngine(), getTiScopeConfig(), dictionaryRepository.versions(),
   ]);
   return ok(res, {
     classifierVersion: CLASSIFIER_VERSION,
     dictionaryVersion: dictionary.version,
+    templatesVersion: catalog.version,
     storage: dictionary.source,
     migrationPending: dictionary.source === "memoria",
     engine,
@@ -115,9 +117,31 @@ r.post("/concepts/:key/synonyms", requirePermission("config:write"), asyncHandle
   return ok(res, saved);
 }));
 
+r.get("/templates", requirePermission("config:write"), asyncHandler(async (_req, res) => {
+  const catalog = await templateRepository.snapshot();
+  return ok(res, { version: catalog.version, templates: catalog.templates, source: catalog.source });
+}));
+
+r.patch("/templates/:key", requirePermission("config:write"), asyncHandler(async (req, res) => {
+  const parsed = z.object({
+    text: z.string().min(3).max(400).optional(),
+    active: z.boolean().optional(),
+  }).strict().safeParse(req.body);
+  if (!parsed.success || (!parsed.data.text && parsed.data.active === undefined)) {
+    throw errors.badRequest("Plantilla inválida", parsed.success ? undefined : parsed.error.flatten());
+  }
+  const saved = await templateRepository.save(param(req.params.key), parsed.data, req.user?.id ?? null);
+  await audit(req, "classifier_template_updated", "classifier_template", saved.key, parsed.data);
+  return ok(res, saved);
+}));
+
 r.get("/feedback", requirePermission("config:write"), asyncHandler(async (req, res) => {
   const limit = Number(req.query.limit ?? 200);
-  return ok(res, { entries: await feedbackRepository.list(Number.isFinite(limit) ? limit : 200) });
+  const [entries, templateEntries] = await Promise.all([
+    feedbackRepository.list(Number.isFinite(limit) ? limit : 200),
+    templateFeedbackRepository.list(Number.isFinite(limit) ? limit : 200),
+  ]);
+  return ok(res, { entries, templateEntries });
 }));
 
 r.get("/suggestions", requirePermission("config:write"), asyncHandler(async (_req, res) => {

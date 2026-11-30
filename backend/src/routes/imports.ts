@@ -1,122 +1,59 @@
 import { Router } from "express";
 import multer from "multer";
-import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { parseChat } from "../importer/whatsapp.js";
-import { classify } from "../classifier/rules.js";
-import { db } from "../db/client.js";
-import { imports as chatImports, incidents, categories, incidentMessages, incidentHistory } from "../db/schema.js";
+import { env } from "../config/env.js";
+import { asyncHandler, errors, ok } from "../lib/http.js";
+import { audit, requirePermission } from "../auth/middleware.js";
+import { commitImport, createImportPreview, type CommitRow } from "../services/import-service.js";
 
 const r = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
-
-const candidateSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  time: z.string().regex(/^\d{2}:\d{2}$/),
-  requesterName: z.string().trim().min(1).max(180),
-  originalMessage: z.string().trim().min(1),
-  categoryLabel: z.string().trim().min(1).max(120),
-  contextualization: z.string().optional().default(""),
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    const allowed = /\.(txt|text)$/i.test(file.originalname)
+      && ["text/plain", "application/octet-stream", "text/x-log"].includes(file.mimetype);
+    callback(null, allowed);
+  },
 });
+
 const commitSchema = z.object({
-  hash: z.string().regex(/^[a-f0-9]{64}$/i),
-  sourceName: z.string().max(255).optional().default("Conversación WhatsApp"),
-  channel: z.enum(["whatsapp_txt", "texto_pegado"]),
-  totalMessages: z.number().int().nonnegative(),
-  rows: z.array(candidateSchema).min(1).max(500),
+  token: z.string().min(20),
+  rows: z.array(z.object({
+    candidateId: z.string().min(10),
+    selected: z.boolean(),
+    categoryLabel: z.string().min(1).max(120).optional(),
+    contextualization: z.string().max(4000).optional(),
+    teacherId: z.string().uuid().nullable().optional(),
+  })).min(1).max(500),
 });
 
-function requestTypeFor(label: string) {
-  if (label.startsWith("TI ·")) return "ti" as const;
-  if (label.startsWith("Asistencia ·")) return "asistencia" as const;
-  if (label.startsWith("Operaciones ·")) return "operaciones" as const;
-  if (label.startsWith("Infraestructura ·")) return "infraestructura" as const;
-  if (label.startsWith("Seguridad ·")) return "seguridad" as const;
-  return "otros" as const;
-}
+r.use(requirePermission("import"));
 
-r.post("/preview", upload.single("file"), (req, res) => {
+r.post("/preview", upload.single("file"), asyncHandler(async (req, res) => {
   const text = req.file?.buffer.toString("utf8") ?? String(req.body.text ?? "");
-  if (!text.trim()) return res.status(400).json({ message: "Carga un TXT o pega una conversación" });
-  const messages = parseChat(text);
-  const candidates = classify(messages);
-  return res.json({
-    hash: createHash("sha256").update(text).digest("hex"),
+  if (!text.trim()) throw errors.badRequest("Carga un TXT o pega una conversación");
+  if (text.length > env.MAX_UPLOAD_MB * 1024 * 1024) throw errors.badRequest("La conversación supera el tamaño permitido");
+
+  const preview = await createImportPreview({
+    text,
     sourceName: req.file?.originalname ?? "Texto pegado",
     channel: req.file ? "whatsapp_txt" : "texto_pegado",
-    totalMessages: messages.length,
-    candidates,
-    unclassifiedMessages: messages.length - candidates.length,
+    conversationKey: typeof req.body.conversationKey === "string" ? req.body.conversationKey.slice(0, 255) : undefined,
   });
-});
+  await audit(req, "import_previewed", "imports", undefined, { totalMessages: preview.totalMessages, detected: preview.stats.detected });
+  return ok(res, preview);
+}));
 
-r.post("/commit", async (req, res) => {
+r.post("/commit", asyncHandler(async (req, res) => {
   const parsed = commitSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ message: "Datos de importación inválidos", errors: parsed.error.flatten() });
-  const payload = parsed.data;
-
-  try {
-    const result = await db.transaction(async (tx) => {
-      const [createdImport] = await tx.insert(chatImports).values({
-        sourceName: payload.sourceName,
-        channel: payload.channel,
-        contentHash: payload.hash,
-        totalMessages: payload.totalMessages,
-        candidateCount: payload.rows.length,
-      }).onConflictDoNothing({ target: chatImports.contentHash }).returning({ id: chatImports.id });
-
-      if (!createdImport) return { duplicate: true as const, saved: 0, importId: null };
-
-      let saved = 0;
-      for (const row of payload.rows) {
-        const [category] = await tx.select({ id: categories.id }).from(categories)
-          .where(and(eq(categories.name, row.categoryLabel), eq(categories.active, true))).limit(1);
-        const incidentDate = new Date(`${row.date}T12:00:00-05:00`);
-
-        const [incident] = await tx.insert(incidents).values({
-          incidentDate,
-          incidentTime: row.time,
-          requesterName: row.requesterName,
-          originalMessage: row.originalMessage,
-          categoryId: category?.id ?? null,
-          categoryLabel: row.categoryLabel,
-          requestType: requestTypeFor(row.categoryLabel),
-          contextualization: row.contextualization || null,
-          channel: payload.channel,
-          importId: createdImport.id,
-        }).returning({ id: incidents.id });
-
-        await tx.insert(incidentMessages).values({
-          incidentId: incident.id,
-          senderName: row.requesterName,
-          messageText: row.originalMessage,
-          messageDate: incidentDate,
-          messageTime: row.time,
-          type: "reporte",
-          isStaff: false,
-        });
-
-        await tx.insert(incidentHistory).values({
-          incidentId: incident.id,
-          action: "incidencia_importada",
-          newValue: { categoryLabel: row.categoryLabel, requestType: requestTypeFor(row.categoryLabel), sourceName: payload.sourceName },
-          notes: "Registro creado desde una importación revisada de WhatsApp.",
-        });
-        saved += 1;
-      }
-      return { duplicate: false as const, saved, importId: createdImport.id };
-    });
-
-    if (result.duplicate) return res.status(409).json({
-      message: "Esta conversación ya fue importada. No se guardaron registros duplicados.",
-      duplicate: true,
-    });
-    return res.status(201).json({ message: "Importación guardada correctamente.", saved: result.saved, importId: result.importId });
-  } catch (error) {
-    console.error("Error al confirmar importación:", error);
-    return res.status(500).json({ message: "No se pudo guardar la importación." });
-  }
-});
+  if (!parsed.success) throw errors.badRequest("Datos de importación inválidos", parsed.error.flatten());
+  const rows: CommitRow[] = parsed.data.rows;
+  const result = await commitImport(parsed.data.token, rows, req.user?.id);
+  await audit(req, "import_committed", "imports", result.importId ?? undefined, {
+    saved: result.saved, duplicates: result.duplicateMessages, confirmed: result.confirmed,
+  });
+  return ok(res, { message: "Importación confirmada", ...result }, undefined, 201);
+}));
 
 export default r;
