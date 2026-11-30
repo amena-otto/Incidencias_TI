@@ -10,19 +10,22 @@ import {
   getClassifierEngine, getContextWindowMinutes, getTiScopeConfig, setClassifierEngine, setTiScopeConfig,
 } from "../services/settings.js";
 import { dictionaryRepository } from "../classifier/v4/repository.js";
-import { CLASSIFIER_VERSION } from "../classifier/v4/types.js";
+import { templateRepository } from "../classifier/v4/templates.js";
+import { CLASSIFIER_VERSION, CONTEXT_WINDOW_MINUTES } from "../classifier/v4/types.js";
 import { normalizeScopeConfig } from "../classifier/v4/scope.js";
 
 const r = Router();
 r.use(requireAuth);
 
 r.get("/", asyncHandler(async (_req, res) => {
-  const [contextWindowMinutes, classifierEngine, tiScope, dictionary] = await Promise.all([
-    getContextWindowMinutes(), getClassifierEngine(), getTiScopeConfig(), dictionaryRepository.snapshot(),
+  const [contextWindowMinutes, classifierEngine, tiScope, dictionary, catalog] = await Promise.all([
+    getContextWindowMinutes(), getClassifierEngine(), getTiScopeConfig(), dictionaryRepository.snapshot(), templateRepository.snapshot(),
   ]);
   return ok(res, {
     timezone: "America/Lima",
     contextWindowMinutes,
+    /** V4 ignora el setting superior y busca contexto real sólo en esta ventana. */
+    contextWindowMinutesV4: CONTEXT_WINDOW_MINUTES,
     maxUploadMb: env.MAX_UPLOAD_MB,
     environment: env.NODE_ENV,
     version: "1.0.0-final-candidate",
@@ -30,6 +33,7 @@ r.get("/", asyncHandler(async (_req, res) => {
     classifierVersion: CLASSIFIER_VERSION,
     dictionaryVersion: dictionary.version,
     dictionarySource: dictionary.source,
+    templatesVersion: catalog.version,
     tiScope,
     capabilities: {
       whatsappImport: true,

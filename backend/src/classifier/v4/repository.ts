@@ -8,6 +8,7 @@ import { errors } from "../../lib/http.js";
 import { logger } from "../../lib/logger.js";
 import { sha256 } from "../../lib/validation.js";
 import { seedDictionary } from "./dictionary.js";
+import { templateFeedbackRepository } from "./templates.js";
 import { CLASSIFIER_VERSION } from "./types.js";
 import type { Concept, DictionarySnapshot, FeedbackEntry, FeedbackRepository } from "./types.js";
 
@@ -244,6 +245,40 @@ export const suggestionRepository = {
         });
       } catch (error) {
         fallback(error, "sugerencia desde correcciones");
+      }
+    }
+
+    // Las correcciones repetidas de texto de contexto proponen plantillas nuevas.
+    // Se aprueban por separado y nunca se aplican a importaciones anteriores.
+    const templateGroups = new Map<string, { category: string; from: string; to: string; count: number }>();
+    for (const entry of await templateFeedbackRepository.list(500)) {
+      if (!entry.correctedText || entry.suggestedText === entry.correctedText) continue;
+      const key = `${entry.category}\u0000${entry.suggestedText}\u0000${entry.correctedText}`;
+      const current = templateGroups.get(key) ?? {
+        category: entry.category, from: entry.suggestedText, to: entry.correctedText, count: 0,
+      };
+      current.count += 1;
+      templateGroups.set(key, current);
+    }
+    for (const group of templateGroups.values()) {
+      if (group.count < 3) continue;
+      const title = `Revisar plantilla (${group.category}): ${group.count} correcciones repetidas`;
+      if (existing.some((item) => item.title === title)) continue;
+      const record: SuggestionRecord = {
+        id: randomUUID(), kind: "plantilla_repetida", conceptKey: null, title,
+        payload: { category: group.category, from: group.from, to: group.to, count: group.count },
+        evidenceCount: group.count, status: "pendiente", notes: null,
+        createdAt: new Date().toISOString(), resolvedAt: null,
+      };
+      memorySuggestions = [record, ...memorySuggestions];
+      created.push(record);
+      try {
+        await db.insert(classifierSuggestions).values({
+          kind: record.kind, conceptKey: null, title: record.title, payload: record.payload,
+          evidenceCount: record.evidenceCount, status: record.status, createdBy: actorId,
+        });
+      } catch (error) {
+        fallback(error, "sugerencia de plantilla");
       }
     }
     return created;

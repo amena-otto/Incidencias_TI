@@ -6,19 +6,22 @@ import type { Msg } from "../../importer/whatsapp.js";
 import { ClassificationDecisionService } from "./classifier.js";
 import { dictionaryRepository } from "./repository.js";
 import { DEFAULT_TI_SCOPE, normalizeScopeConfig } from "./scope.js";
+import { templateRepository } from "./templates.js";
 import {
   CLASSIFIER_VERSION,
+  CONTEXT_WINDOW_MINUTES,
   type ClassificationOptions,
   type ConversationStage,
   type DictionarySnapshot,
   type ScopeConfig,
+  type TemplateCatalog,
   type V4Decision,
 } from "./types.js";
 
 export type V4ClassifyOptions = ClassifyOptions & {
   dictionary?: DictionarySnapshot;
+  templates?: TemplateCatalog;
   scope?: Partial<ScopeConfig>;
-  statistical?: ClassificationOptions["statistical"];
 };
 
 const STAGE_ROLE: Record<ConversationStage, MessageRole> = {
@@ -33,11 +36,11 @@ const STAGE_ROLE: Record<ConversationStage, MessageRole> = {
 };
 
 function explanationFor(decision: V4Decision): string {
-  const { detection, conversation, contextualization, dictionaryVersion } = decision;
+  const { detection, conversation, contextualization, dictionaryVersion, templatesVersion } = decision;
   const alternatives = detection.alternatives.slice(0, 3)
     .map((entry) => `${entry.category} (${entry.score}): ${entry.justification}`)
     .join(" | ");
-  return `[${CLASSIFIER_VERSION}|${dictionaryVersion}] ${detection.explanation} Alternativas: ${alternatives}. ${contextualization.explanation} ${conversation.explanation}`;
+  return `[${CLASSIFIER_VERSION}|${dictionaryVersion}|${templatesVersion}|${contextualization.origin}] ${detection.explanation} Alternativas: ${alternatives}. ${contextualization.explanation} ${conversation.explanation}`;
 }
 
 function toScope(decision: V4Decision): TiScope {
@@ -60,12 +63,19 @@ function isSelected(decision: V4Decision): boolean {
 
 /** Convierte V4 al contrato `Candidate[]` que ya consume import-service. */
 export async function classifyV4(messages: Msg[], options: V4ClassifyOptions = {}): Promise<Candidate[]> {
-  const dictionary = options.dictionary ?? await dictionaryRepository.snapshot();
+  const [dictionary, templates] = await Promise.all([
+    options.dictionary ?? dictionaryRepository.snapshot(),
+    options.templates ?? templateRepository.snapshot(),
+  ]);
   const scopeConfig = normalizeScopeConfig({ ...DEFAULT_TI_SCOPE, ...options.scope });
-  const service = new ClassificationDecisionService({ statistical: options.statistical ?? null }, dictionaryRepository);
+  const service = new ClassificationDecisionService(
+    { snapshot: async () => dictionary },
+    { snapshot: async () => templates },
+  );
   const staffNames = options.staffNames ?? new Set<string>();
   const tiStaffNames = options.tiStaffNames ?? staffNames;
-  const windowMinutes = options.windowMinutes ?? 90;
+  // El límite duro de 10 minutos se aplica siempre, incluso si el setting es mayor.
+  const windowMinutes = Math.min(options.windowMinutes ?? CONTEXT_WINDOW_MINUTES, CONTEXT_WINDOW_MINUTES);
   const rows: Candidate[] = [];
 
   for (let index = 0; index < messages.length; index += 1) {
@@ -80,9 +90,9 @@ export async function classifyV4(messages: Msg[], options: V4ClassifyOptions = {
       messages,
       messageIndex: index,
       dictionary,
+      templates,
       scope: scopeConfig,
-      statistical: options.statistical ?? null,
-    });
+    } satisfies ClassificationOptions);
     if (!decision) continue;
 
     const { detection, conversation, contextualization, scope } = decision;
@@ -97,12 +107,14 @@ export async function classifyV4(messages: Msg[], options: V4ClassifyOptions = {
       categoryLabel: detection.categoryLabel,
       requestType: requestTypeFor(detection.categoryLabel),
       contextualization: contextualization.text,
+      contextOrigin: contextualization.origin,
+      contextTemplateId: contextualization.templateKey,
       confidence: detection.confidence,
       explanation: explanationFor(decision),
       matchedCategories: CATEGORY_NAMES.filter((name) => detection.matchedCategories.includes(name)),
       ambiguous: detection.ambiguous || scope.mixed,
       role,
-      suggestedStatus: conversation.suggestedStatus,
+      suggestedStatus: contextualization.resolved ? "resuelto" : conversation.suggestedStatus,
       responses: conversation.links.map((link) => ({
         id: link.messageId,
         position: link.position,
@@ -125,5 +137,11 @@ export async function classifyV4(messages: Msg[], options: V4ClassifyOptions = {
     });
   }
 
-  return rows;
+  // Un mensaje puede generar una sola fila aunque coincida con varios conceptos.
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
 }

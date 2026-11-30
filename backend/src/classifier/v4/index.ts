@@ -8,3 +8,5 @@ export * from "./contextualizer.js";
 export * from "./classifier.js";
 export * from "./adapter.js";
 export * from "./repository.js";
+export * from "./template-seed.js";
+export * from "./templates.js";

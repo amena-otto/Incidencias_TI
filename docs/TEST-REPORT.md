@@ -2,25 +2,26 @@
 
 **Fecha:** 2026-11-28
 
-**Rama:** `feat/smartdesk-final-release` (HEAD `26cd26c`, árbol de trabajo sin commitear)
+**Rama:** `clasificador-v3` (HEAD `64099ae`, árbol de trabajo sin commitear)
 
 **Sistema:** Windows (win32), Node v24.20.0, npm 12.2.0
 
 **CI prevista:** Node 20 en GitHub Actions
 
-**Estado global:** verificación final en verde con el clasificador V4 integrado: backend 61/61, frontend 27/27, evaluación sintética 28/28, typecheck y builds correctos; integración real de autenticación 19/19 previamente ejecutada y aún vigente porque no cambió el módulo de autenticación. La migración `0003` está generada pero **no aplicada**, por lo que V4 usa el diccionario semilla en memoria y no se hicieron escrituras nuevas en Neon. **No apto para declarar lanzamiento final** hasta completar UAT, la decisión sobre Drive/OAuth y la autorización de push/PR/despliegue.
+**Estado global:** verificación final en verde con el clasificador V4.1.0 simplificado integrado: backend 67/67, frontend 28/28, evaluación sintética de 30 casos y evaluación de `noviembre.txt`, typecheck y builds correctos; integración real de autenticación 19/19 previamente ejecutada y aún vigente porque no cambió el módulo de autenticación. La migración `0003` está generada pero **no aplicada**, por lo que V4 usa el diccionario semilla en memoria y no se hicieron escrituras nuevas en Neon. **No apto para declarar lanzamiento final** hasta completar UAT, la decisión sobre Drive/OAuth y la autorización de push/PR/despliegue.
 
 ## 1. Resumen ejecutivo
 
 | Ámbito | Resultado |
 | --- | --- |
 | Backend typecheck | ✅ `tsc --noEmit` sin errores |
-| Backend unitarias | ✅ 61/61 pruebas en 10 suites, incluidas 9 del clasificador V4, 0 fallos |
-| Backend evaluación V4 | ✅ 28 casos enero–diciembre: F1=1 en clasificación y asociación; fidelidad=1 |
+| Backend unitarias | ✅ 67/67 pruebas en 10 suites, incluidas 15 del clasificador V4, 0 fallos |
+| Backend evaluación V4 | ✅ 30 casos enero–diciembre: F1=0.9434 en clasificación, F1=1 en asociación, fidelidad y origen=1 |
+| Backend evaluación `noviembre.txt` | ✅ 591 mensajes, sólo lectura del TXT: 98 detectados por V4 (40 seleccionables, 13 ambiguos) frente a 41 de V3 |
 | Backend build | ✅ `tsc -p tsconfig.json` correcto |
 | Backend audit | ✅ `found 0 vulnerabilities` (verificación previa; sin dependencias nuevas) |
 | Frontend typecheck | ✅ `tsc --noEmit` sin errores |
-| Frontend unitarias | ✅ 27/27 pruebas, 6 archivos, incluidas 4 de `ClasificadorPage` |
+| Frontend unitarias | ✅ 28/28 pruebas, 6 archivos, incluidas 5 de `ClasificadorPage` |
 | Frontend build | ✅ Vite 8.4.0, sin aviso de chunk grande; `ClasificadorPage` en chunk propio |
 | Frontend audit | ✅ `found 0 vulnerabilities` (verificación previa; sin dependencias nuevas) |
 | Integración de autenticación con Neon | ✅ 19/19 comprobaciones previas: login, cookie, `/me`, RBAC y logout; no se repitió para evitar nuevas escrituras en Neon |
@@ -43,6 +44,7 @@ cd backend
 npm run typecheck
 npm test
 npm run eval:v4
+npm run eval:v4 -- --noviembre
 npm run build
 npm audit --audit-level=moderate
 
@@ -64,23 +66,26 @@ Salida relevante:
 ▶ Validación central                 7 pruebas  ✔
 ▶ Paginación compartida              3 pruebas  ✔
 ▶ Contraseñas                        3 pruebas  ✔
-▶ Clasificador V4                    9 pruebas  ✔
+▶ Clasificador V4 · palabras clave y plantillas  15 pruebas  ✔
 
-ℹ tests 61
-ℹ pass 61
+ℹ tests 67
+ℹ pass 67
 ℹ fail 0
 
 > tsx scripts/eval-v4.ts
-Evaluación V4 (28 casos)
-Clasificación V4: P=1 R=1 F1=1
-Clasificación V3: P=1 R=0.1429 F1=0.25
-Asociación V4: 1 · Asociación V3: 0.8
-Fidelidad de contextualización: 1
+Evaluación V4 (30 casos)
+Clasificación V4: P=1 R=0.8929 F1=0.9434
+Clasificación V3: P=1 R=0.1786 F1=0.303
+Asociación V4: 1 · Asociación V3: 0.6
+Fidelidad: 1 · Origen: 1
+
+> tsx scripts/eval-v4.ts --noviembre
+Noviembre: 591 mensajes · V4 98 detectados (40 seleccionables, 13 ambiguos) · V3 41 detectados
 
 > tsc -p tsconfig.json
 ```
 
-La suite de correlación incluye un caso deliberado de reportes concurrentes con espera de 4.4 s. `npm run eval:v4` regenera `backend/reports/v4-eval.json`; el dataset es sintético, tiene 28 casos con al menos dos por mes y está separado del seed y de los ejemplos de noviembre de 2026.
+La suite de correlación incluye un caso deliberado de reportes concurrentes con espera de 4.4 s. `npm run eval:v4` regenera `backend/reports/v4-eval.json`; el dataset es sintético, tiene 30 casos con al menos dos por mes, no usa frases exclusivas de noviembre de 2026 y está separado del seed. `npm run eval:v4 -- --noviembre` lee `noviembre.txt` sin escribir en Neon y regenera `backend/reports/noviembre-eval.json`; ambos informes son descriptivos y no sustituyen UAT con datos etiquetados.
 
 `npm run test:integration` levantó `dist/server.js` en el puerto aislado 3101 contra Neon y devolvió **19/19 comprobaciones en verde**: 10 fallos → `401`, undécimo fallo → `429`, login correcto → `200` con `authenticated: true`, cookie `smartdesk_session` con `HttpOnly`, `SameSite=Strict` y `Path=/api` (sin `Secure` en desarrollo), `GET /api/auth/me` autenticado, acceso a `/api/incidents` con cookie y `401` sin ella, persistencia de sesión, logout con CSRF y borrado de la sesión. El perfil sintético `consulta` creado para la prueba se eliminó al final; no se tocó la cuenta del administrador. Tras el refactor de importación, tablas y paginación no se modificaron las rutas de autenticación, por lo que no se repitió la integración: hacerla implicaría crear y borrar otro perfil sintético en Neon.
 
@@ -101,7 +106,7 @@ Salida relevante:
 
  RUN  v5.1.2
  Test Files  6 passed (6)
-      Tests  27 passed (27)
+      Tests  28 passed (28)
 
 > tsc --noEmit && vite build
 ✓ 1959 modules transformed.
@@ -112,7 +117,7 @@ dist/assets/ConfiguracionPage-Bz5Vsvn5.js    4.11 kB │ gzip:   1.69 kB
 dist/assets/CategoriasPage-BlVi4DQi.js       4.81 kB │ gzip:   1.81 kB
 dist/assets/UsuariosPage-HEiEcSW5.js         6.04 kB │ gzip:   2.18 kB
 dist/assets/ReportesPage-CKwSliHb.js         6.20 kB │ gzip:   2.29 kB
-dist/assets/ClasificadorPage-B4rk6zgM.js     8.96 kB │ gzip:   2.88 kB
+dist/assets/ClasificadorPage-b96W1W28.js    11.62 kB │ gzip:   3.32 kB
 dist/assets/DocentesPage-DPmvup0N.js        11.00 kB │ gzip:   3.52 kB
 dist/assets/IncidenciasPage-CPG0L2z2.js     11.19 kB │ gzip:   3.55 kB
 ```
@@ -121,7 +126,7 @@ Antes de la división de chunks, el bundle principal era de **625.06 kB** y Vite
 
 ## 3. Cobertura por suite
 
-### Backend (61 pruebas)
+### Backend (67 pruebas)
 
 | Suite | Pruebas | Aspectos verificados |
 | --- | ---: | --- |
@@ -134,9 +139,9 @@ Antes de la división de chunks, el bundle principal era de **625.06 kB** y Vite
 | Validación central | 7 | fechas reales, reloj 24 h, conversión Lima→UTC, caracteres de control, UUID/rangos, paginación y nombres de archivo |
 | Paginación compartida | 3 | tamaños 5/10/20, totales y página actual, cambio de página sin perder registros |
 | Contraseñas | 3 | verificación bcrypt, sal aleatoria, rechazo de contraseñas cortas y hash ausente |
-| Clasificador V4 | 9 | detección ponderada y ambigüedad, normalización peruana, perfil `TI_INSTITUCIONAL`, correlación con evidencia, contextualización fiel, adaptador a `Candidate[]`, versionado y feedback |
+| Clasificador V4 · palabras clave y plantillas | 15 | normalización sin reescribir, detección por palabras clave, negación de capacidad, descarte sin señal, contradicciones a revisión, perfil TI, marcación con plantilla por dirección, ventana fija de 10 minutos, rechazo de acks, prioridad de origen, deduplicación y feedback de plantilla |
 
-### Frontend (27 pruebas)
+### Frontend (28 pruebas)
 
 | Archivo | Pruebas | Aspectos verificados |
 | --- | ---: | --- |
@@ -144,7 +149,7 @@ Antes de la división de chunks, el bundle principal era de **625.06 kB** y Vite
 | `src/auth/AuthContext.test.tsx` | 1 | regresión del login: se marca `authenticated: true` y se guarda el CSRF aunque la respuesta herede un `authenticated` ausente |
 | `src/components/table.test.tsx` | 5 | paginación 5/10/20 con totales, navegación conservando selección, selección de filtrados, reinicio de página al filtrar y cabecera indeterminada |
 | `src/pages/ImportWizardPage.test.tsx` | 8 | total real, commit con token opaco/`candidateId`, categorías del servidor, una sola columna Docente, paginación y selección persistentes, excluidos con motivo y detalle, mensaje original sin «resuelto» automático |
-| `src/pages/ClasificadorPage.test.tsx` | 4 | versión y migración pendiente, cambio a V3, generación/resolución de sugerencias sin activar reglas, registro de sinónimos, auditoría de correcciones y bloqueo sin `config:write` |
+| `src/pages/ClasificadorPage.test.tsx` | 5 | versión y migración pendiente, cambio a V3, generación/resolución de sugerencias sin activar reglas, registro de sinónimos, edición de plantillas sin cambios retroactivos, auditoría de correcciones y bloqueo sin `config:write` |
 
 ## 4. Defectos corregidos y cubiertos
 
@@ -173,6 +178,10 @@ Antes de la división de chunks, el bundle principal era de **625.06 kB** y Vite
 | V4 no reconocía `interneet` | Se agregó la variante junto a `intermet`/`interneeet` en `normalize.ts` | Suite Clasificador V4 y `eval:v4` |
 | La contextualización no incluía el reporte en `evidence` | `evidenceOf()` ahora incluye primero el mensaje reportado y luego los vinculados | Suite Clasificador V4 |
 | `ambiguous` era siempre `true` | El cálculo comparaba el ganador consigo mismo con `slice(0, 2)`; ahora compara sólo alternativas con `slice(1, 3)` | Suite Clasificador V4 y `eval:v4` |
+| El motor V4 dependía de frases exclusivas de noviembre | Se reescribió `detector.ts` como clasificador por palabras clave del diccionario configurable, sin ventanas ni modelos | Suite Clasificador V4 y dataset enero–diciembre |
+| El contexto podía buscarse fuera de la ventana | `conversation.ts` aplica un límite duro de 10 minutos y descarta acks («ok», «voy», «me acerco») | Suite Clasificador V4 y `noviembre-eval.json` |
+| Las plantillas genéticas afirmaban resolución | Se reformularon de forma neutra («registrada para seguimiento») y se añadió prioridad de origen con `REVISION_MANUAL` | Suite Clasificador V4 y `v4-eval.json` |
+| Categorías contradictorias se seleccionaban automáticamente | Umbral de contradicción ajustado a `max(2, mejor * 0.45)`; esos casos van a revisión manual | Suite Clasificador V4 y `noviembre-eval.json` (13 ambiguos) |
 
 ## 5. Seguridad verificada localmente
 
@@ -237,8 +246,8 @@ Compatibilidad revisada: todas las columnas nuevas son anulables o tienen valor 
 - Backend: `backend/src/classifier/ti-scope.ts`, prioridad de reglas concretas, rol `ack`, `tiAttendance`, exclusiones y motivos en memoria, persistencia de `requestType`/`categoryId`, paginación opcional 5/10/20 en categorías, docentes, usuarios e incidencias, y búsqueda backend en categorías y usuarios.
 - Frontend: asistente con una sola columna Docente, excluidos revisables, motivos y estados, paginación local de candidatos, selección persistente, confirmación inline, drawers de detalle y tablas compactas. Componentes compartidos en `frontend/src/components/table.tsx`.
 - Seguridad: no se desactivaron CSRF, Origin guard, rate limiter ni protecciones de sesión. No se cambió la contraseña del administrador, no se recreó la cuenta y no se aplicaron migraciones ni escrituras nuevas en Neon durante esta corrección. Sólo se ejecutaron pruebas sintéticas y compilaciones locales.
-- Clasificador V4: núcleo en `backend/src/classifier/v4/` (normalización, diccionario de 17 conceptos, detección ponderada, perfil `TI_INSTITUCIONAL`, correlación con evidencia, contextualización y repositorio con fallback), adaptador a `Candidate[]`, flag `classifier_engine`, API `/api/classifier`, interfaz `ClasificadorPage` y evaluación enero–diciembre. V3 queda intacto como línea base.
-- Los 3 fallos detectados en la primera ejecución V4 (variante `interneet`, evidencia del reporte y cálculo de `ambiguous`) quedaron corregidos y cubiertos; las 61 pruebas y la evaluación pasan después del fix.
+- Clasificador V4.1.0: núcleo en `backend/src/classifier/v4/` (normalización, diccionario configurable de conceptos, detección por palabras clave, perfil `TI_INSTITUCIONAL`, correlación posterior fija de 10 minutos con filtro de acks, contextualización con prioridad `SOLUCION_REAL` → `PLANTILLA_GENERICA` → `REVISION_MANUAL`, catálogo de plantillas en `app_settings` y repositorios con fallback), adaptador a `Candidate[]` con trazabilidad de origen, flag `classifier_engine`, API `/api/classifier`, interfaz `ClasificadorPage` y evaluación enero–diciembre más `noviembre.txt`. V3 queda intacto como línea base.
+- Los 3 fallos detectados en la primera ejecución V4 (variante `interneet`, evidencia del reporte y cálculo de `ambiguous`) quedaron corregidos y cubiertos; las 67 pruebas y ambas evaluaciones pasan después del fix y de la simplificación del motor.
 
 ## 9. Conclusión
 
@@ -247,9 +256,9 @@ El código está listo como **versión candidata**: compila, pasa todas las prue
 No debe emitirse el informe final de 20 puntos ni declararse lanzamiento hasta que:
 
 1. la migración y el seed ya aplicados en la base autorizada se consideran verificados;
-2. se autorice y aplique `0003` si se quiere persistir el diccionario, el feedback y las versiones del clasificador V4 en Neon;
+2. se autorice y aplique `0003` si se quiere persistir el diccionario, el feedback de categorías y las versiones del clasificador V4 en Neon (las plantillas y su feedback ya se guardan en `app_settings`, sin migración nueva);
 3. el administrador creado por el operador se valide en la sesión de UAT correspondiente;
-4. se complete la validación en sala/UAT con datos institucionales, más allá del corpus sintético enero–diciembre;
+4. se complete la validación en sala/UAT con datos institucionales, más allá del corpus sintético enero–diciembre y del análisis descriptivo de `noviembre.txt`;
 5. se decida formalmente mantener Drive deshabilitado o habilitarlo con credenciales OAuth;
 6. se autorice push/PR/merge y despliegue.
 

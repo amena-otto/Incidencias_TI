@@ -1,32 +1,37 @@
 import { OTHER_CATEGORY } from "../categories.js";
 import { containsPhrase, isNegation, normalizeForAnalysis, phraseTokens } from "./normalize.js";
-import {
-  type Concept,
-  type ConceptMatch,
-  type DetectionResult,
-  type DictionarySnapshot,
-  type MatchKind,
-} from "./types.js";
+import type { Concept, ConceptMatch, DetectionResult, DictionarySnapshot } from "./types.js";
 
-const MULTIPLIER: Record<MatchKind, number> = {
-  expresion: 1,
-  sinonimo: 0.7,
-  variante: 0.9,
-  abreviatura: 0.9,
-  relacionado: 0.4,
-  ventana: 0.6,
-};
+/**
+ * Clasificación por palabras clave. Sin ventanas, sin modelos y sin frases
+ * exclusivas de un mes: sólo términos del diccionario configurable.
+ */
+const REQUEST_SIGNAL = /\b(?:solicit\w*|pid\w*|requier\w*|necesit\w*|ayud\w*|apoy\w*|colaboracion|favor|pueden|podria\w*|problema\w*|inconveniente\w*|falla\w*|error|no|sin|falt\w*|hace\s+falta|da[nñ]ad\w*|roto|intermitente|lent\w*|se\s+(?:cae|cayo|corta|corto|cae)|report\w*|ruido|olor|gas|zancudos|en\s+ese\s+estado|cerrad\w*|hay)\b/i;
 
-function multiplierFor(kind: MatchKind, term: string): number {
-  return kind !== "expresion" && CONTEXT_ONLY.has(term) ? 0.15 : MULTIPLIER[kind];
+/** Términos de ubicación o cortesía: nunca definen una categoría por sí solos. */
+const CONTEXT_ONLY = new Set([
+  "aula", "salon", "sala", "laboratorio", "lab", "auditorio", "oficina", "pasillo", "piso",
+  "estudiantes", "clase", "hoy", "viernes", "evento", "blanco", "hojas", "cursor", "acceso",
+  "por favor", "buenas", "buenos", "gracias",
+]);
+
+function isContextOnly(term: string): boolean {
+  return phraseTokens(term).every((token) => CONTEXT_ONLY.has(token));
 }
 
-const STOPWORDS = new Set(["el", "la", "los", "las", "un", "una", "de", "del", "en", "y", "o", "para", "por", "mi", "su", "se", "no", "sin", "hay", "tengo", "necesito", "requiero", "solicito"]);
+function keywordEntries(concept: Concept): string[] {
+  return [...new Set([
+    ...concept.expressions,
+    ...concept.synonyms,
+    ...concept.variants,
+    ...concept.abbreviations,
+  ].filter((term) => term.trim() && !isContextOnly(term)))];
+}
 
-/** Términos de ubicación/contexto: apoyan, pero no definen una categoría. */
-const CONTEXT_ONLY = new Set(["aula", "salon", "sala", "laboratorio", "lab", "auditorio", "oficina", "pasillo", "piso", "estudiantes", "clase", "hoy", "viernes", "evento", "blanco", "hojas", "cursor"]);
-
-type TermEntry = { term: string; kind: MatchKind };
+function negatedBefore(tokens: readonly string[], index: number, term: string): boolean {
+  if (phraseTokens(term).some(isNegation)) return false;
+  return tokens.slice(Math.max(0, index - 3), index).some(isNegation);
+}
 
 function firstIndexOf(tokens: readonly string[], term: string): number {
   const needle = phraseTokens(term);
@@ -37,170 +42,81 @@ function firstIndexOf(tokens: readonly string[], term: string): number {
   return -1;
 }
 
-function negatedBefore(tokens: readonly string[], index: number, term: string): boolean {
-  if (phraseTokens(term).some(isNegation)) return false;
-  const start = Math.max(0, index - 3);
-  return tokens.slice(start, index).some(isNegation);
-}
+type Bucket = { score: number; matches: ConceptMatch[]; evidence: string[]; terms: string[] };
 
-function termEntries(concept: Concept): TermEntry[] {
-  const entries: TermEntry[] = [];
-  for (const term of concept.expressions) entries.push({ term, kind: "expresion" });
-  for (const term of concept.variants) entries.push({ term, kind: "variante" });
-  for (const term of concept.abbreviations) entries.push({ term, kind: "abreviatura" });
-  for (const term of concept.synonyms) entries.push({ term, kind: "sinonimo" });
-  for (const term of concept.related) entries.push({ term, kind: "relacionado" });
-  return entries;
-}
-
-function windowMatches(concept: Concept, tokens: readonly string[], evidencePrefix: string): ConceptMatch[] {
-  const terms = concept.related.map((term) => phraseTokens(term)).filter((parts) => parts.length === 1 && !STOPWORDS.has(parts[0]));
-  const matches: ConceptMatch[] = [];
-  for (let first = 0; first < terms.length && matches.length < 3; first += 1) {
-    for (let second = first + 1; second < terms.length && matches.length < 3; second += 1) {
-      const left = firstIndexOf(tokens, terms[first].join(" "));
-      const right = firstIndexOf(tokens, terms[second].join(" "));
-      if (left < 0 || right < 0 || Math.abs(left - right) > 4) continue;
-      const negated = negatedBefore(tokens, left, terms[first].join(" "))
-        || negatedBefore(tokens, right, terms[second].join(" "));
-      const window = tokens.slice(Math.min(left, right), Math.max(left, right) + 1).join(" ");
-      matches.push({
-        conceptKey: concept.key,
-        conceptName: concept.name,
-        category: concept.category,
-        matchedTerm: `${terms[first][0]} + ${terms[second][0]}`,
-        kind: "ventana",
-        weight: Number((concept.weight * Math.min(
-          multiplierFor("ventana", terms[first][0]),
-          multiplierFor("ventana", terms[second][0]),
-        ) * (negated ? 0.85 : 1)).toFixed(2)),
-        priority: concept.priority,
-        position: Math.min(left, right),
-        negated,
-        evidence: `${evidencePrefix}; ventana de ${Math.abs(left - right) + 1} términos: «${window}»${negated ? " con negación de capacidad" : ""}`,
-        window: tokens.slice(Math.max(0, Math.min(left, right) - 2), Math.min(tokens.length, Math.max(left, right) + 3)),
-      });
-    }
-  }
-  return matches;
-}
-
-function contextBonus(
-  tokens: readonly string[],
-  messages: readonly { text: string }[] | undefined,
-  index: number | undefined,
-): { score: number; evidence: string[] } {
-  if (!messages || index === undefined) return { score: 0, evidence: [] };
-  const evidence: string[] = [];
-  let score = 0;
-  for (const offset of [-1, 1]) {
-    const neighbor = messages[index + offset];
-    if (!neighbor) continue;
-    const neighborTokens = normalizeForAnalysis(neighbor.text).tokens.filter((token) => !STOPWORDS.has(token));
-    const shared = neighborTokens.filter((token) => tokens.includes(token));
-    if (shared.length >= 2 && score < 1) {
-      score += 0.5;
-      evidence.push(`Contexto ${offset < 0 ? "anterior" : "posterior"} con términos compartidos: ${[...new Set(shared)].slice(0, 3).join(", ")}.`);
-    }
-  }
-  return { score, evidence };
-}
-
-/** Evalúa conceptos, ventanas, negaciones y señales de contexto; todo queda explicado. */
-export function detect(
-  text: string,
-  dictionary: DictionarySnapshot,
-  context: { messages?: readonly { text: string }[]; index?: number } = {},
-): DetectionResult | null {
+/**
+ * Devuelve null cuando el mensaje no contiene palabras clave del diccionario o
+ * no representa una solicitud/problema: esos mensajes se descartan.
+ */
+export function detect(text: string, dictionary: DictionarySnapshot): DetectionResult | null {
   const normalized = normalizeForAnalysis(text);
-  if (!normalized.tokens.length) return null;
+  if (!normalized.tokens.length || !REQUEST_SIGNAL.test(normalized.canonical)) return null;
 
-  const byCategory = new Map<string, { score: number; matches: ConceptMatch[]; evidence: string[]; negatives: string[]; specificity: number }>();
-  const bonus = contextBonus(normalized.tokens, context.messages, context.index);
-
+  const byCategory = new Map<string, Bucket>();
   for (const concept of dictionary.concepts) {
     if (!concept.active) continue;
-    const bucket = byCategory.get(concept.category) ?? { score: 0, matches: [], evidence: [], negatives: [], specificity: 0 };
-    const seen = new Set<string>();
-    const matches: ConceptMatch[] = [];
+    const matchedTerms = keywordEntries(concept)
+      .map((term) => ({ term, index: firstIndexOf(normalized.tokens, term) }))
+      .filter((entry) => entry.index >= 0);
+    if (!matchedTerms.length) continue;
 
-    for (const entry of termEntries(concept)) {
-      const key = `${entry.kind}:${entry.term}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const index = firstIndexOf(normalized.tokens, entry.term);
-      if (index < 0) continue;
-      // En un reporte TI, negar una capacidad («no levanta», «no imprime»)
-      // es precisamente la evidencia del problema, no un descarte.
-      const negated = negatedBefore(normalized.tokens, index, entry.term);
-      const weight = Number((concept.weight * multiplierFor(entry.kind, entry.term) * (negated ? 0.85 : 1)).toFixed(2));
-      matches.push({
+    const bucket = byCategory.get(concept.category) ?? { score: 0, matches: [], evidence: [], terms: [] };
+    const weight = concept.weight * Math.min(matchedTerms.length, 2);
+    bucket.score += weight;
+    for (const entry of matchedTerms) {
+      const negated = negatedBefore(normalized.tokens, entry.index, entry.term);
+      bucket.terms.push(entry.term);
+      bucket.matches.push({
         conceptKey: concept.key,
         conceptName: concept.name,
         category: concept.category,
         matchedTerm: entry.term,
-        kind: entry.kind,
+        kind: "sinonimo",
         weight,
         priority: concept.priority,
-        position: index,
+        position: entry.index,
         negated,
-        evidence: `Concepto «${concept.name}» por ${entry.kind} «${entry.term}» (peso ${weight}, prioridad ${concept.priority})${negated ? "; negación de capacidad contabilizada como problema" : ""}`,
+        evidence: `Palabra clave «${entry.term}» del concepto «${concept.name}» (peso ${weight})${negated ? "; negación de capacidad contabilizada como problema" : ""}`,
       });
     }
-
-    matches.push(...windowMatches(concept, normalized.tokens, `Concepto «${concept.name}»`));
-    if (!matches.length) {
-      byCategory.set(concept.category, bucket);
-      continue;
-    }
-
-    // Una negación explícita de otra categoría reduce su puntuación, nunca la elimina.
+    bucket.evidence.push(...bucket.matches.slice(-matchedTerms.length).map((match) => match.evidence));
     for (const negative of concept.negatives) {
-      if (containsPhrase(normalized.tokens, negative)) {
-        bucket.negatives.push(`Exclusión «${negative}» del concepto «${concept.name}».`);
-        bucket.score = Math.max(0, bucket.score - Math.min(2, concept.weight * 0.25));
-      }
+      if (containsPhrase(normalized.tokens, negative)) bucket.score = Math.max(0, bucket.score - 1);
     }
-    for (const match of matches) bucket.score += match.weight;
-    bucket.matches.push(...matches);
-    bucket.evidence.push(...matches.map((match) => match.evidence));
-    bucket.specificity += matches.filter((match) => !CONTEXT_ONLY.has(match.matchedTerm)).length;
     byCategory.set(concept.category, bucket);
   }
 
   const categories = [...byCategory.entries()]
-    .map(([category, bucket]) => ({ category, ...bucket, score: Number((bucket.score + (bucket.matches.length ? bonus.score : 0)).toFixed(2)) }))
+    .map(([category, bucket]) => ({ category, ...bucket }))
     .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || b.specificity - a.specificity
-      || (b.matches[0]?.priority ?? 0) - (a.matches[0]?.priority ?? 0) || a.category.localeCompare(b.category));
-
+    .sort((a, b) => b.score - a.score || a.category.localeCompare(b.category));
   if (!categories.length) return null;
-  const evidence = [...new Set(categories[0].evidence.concat(bonus.evidence))];
-  const [best, second] = categories;
-  const gap = second ? Number((best.score - second.score).toFixed(2)) : best.score;
-  const close = Boolean(second && gap <= 1);
-  const confidence = gap >= 2 && best.score >= 5 ? "alta" : gap >= 1 && best.score >= 3 ? "media" : "baja";
-  const conceptKeys = [...new Set(best.matches.map((match) => match.conceptKey))];
-  const generic = best.category === OTHER_CATEGORY;
-  const explanation = close
-    ? `Puntuaciones cercanas: ${categories.slice(0, 3).map((entry) => `${entry.category} (${entry.score})`).join("; ")}. Requiere revisión humana.`
-    : `${best.category} con puntuación ${best.score}. ${evidence.slice(0, 3).join(". ")}.${second ? ` Alternativa: ${second.category} (${second.score}).` : ""}`;
+
+  const [best, ...rest] = categories;
+  // Una segunda categoría con evidencia fuerte (aunque el ganador repita
+  // términos) es contradictoria y debe ir a revisión manual.
+  const significant = rest.filter((entry) => entry.score >= Math.max(2, best.score * 0.45));
+  const ambiguous = significant.length > 0;
+  const keywords = [...new Set(best.terms)];
+  const alternatives = categories.map((entry) => ({
+    category: entry.category,
+    score: entry.score,
+    justification: `Palabras clave: ${[...new Set(entry.terms)].slice(0, 5).join(", ")}`,
+    concepts: [...new Set(entry.matches.map((match) => match.conceptKey))],
+  }));
 
   return {
     categoryLabel: best.category,
-    alternatives: categories.map((entry) => ({
-      category: entry.category,
-      score: entry.score,
-      justification: entry.evidence.slice(0, 2).join(". "),
-      concepts: [...new Set(entry.matches.map((match) => match.conceptKey))],
-    })),
+    alternatives,
     matchedCategories: categories.map((entry) => entry.category),
-    confidence,
+    confidence: ambiguous ? "baja" : best.score >= 5 ? "alta" : "media",
     score: best.score,
-    explanation,
-    ambiguous: close || categories.slice(1, 3).some((entry) => entry.score > 0 && Math.abs(entry.score - best.score) <= 1),
-    ruleApplied: conceptKeys.length ? conceptKeys.join(" + ") : "sin concepto",
+    explanation: ambiguous
+      ? `Categorías contradictorias por palabras clave: ${categories.map((entry) => `${entry.category} (${entry.score})`).join("; ")}. Requiere revisión manual.`
+      : `Palabras clave «${keywords.slice(0, 5).join("», «")}» → ${best.category} (puntuación ${best.score}).`,
+    ambiguous,
+    ruleApplied: [...new Set(best.matches.map((match) => match.conceptKey))].join(" + ") || "sin concepto",
     concepts: best.matches,
-    generic,
+    generic: best.category === OTHER_CATEGORY,
   };
 }

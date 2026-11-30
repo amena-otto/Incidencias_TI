@@ -55,17 +55,29 @@ export function analyzeScope(
   let status: ScopeDecision["status"] = "requiere_revision";
   let reason = `Perfil ${config.profile}: se conserva la categoría para revisión humana.`;
 
+  if (detection.ambiguous) {
+    return {
+      status: "requiere_revision",
+      reason: `Perfil ${config.profile}: categorías contradictorias por palabras clave; revisión manual antes de guardar.`,
+      profile: config.profile,
+      allowedCategories: config.allowedCategories,
+      tiTopics,
+      nonTiTopics,
+      mixed: true,
+    };
+  }
+
   if (tiTopics.length && !nonTiTopics.length) {
     status = mixed ? "requiere_revision" : "ti_detectada";
     reason = `Perfil ${config.profile}: categoría TI permitida (${tiTopics.join(", ")}).`;
-  } else if (conditional.includes(detection.categoryLabel) || (conditional.length && !tiTopics.length)) {
-    if (tiAttendance) {
-      status = "atencion_ti";
-      reason = `Perfil ${config.profile}: categoría condicional con atención TI verificable. ${options.tiAttendanceReason ?? ""}`.trim();
-    } else {
-      status = "requiere_revision";
-      reason = `Perfil ${config.profile}: ${MARKING} requiere evidencia de atención TI antes de registrarla como incidencia TI.`;
-    }
+  } else if (conditional.includes(detection.categoryLabel) && !nonTiTopics.length) {
+    status = tiAttendance ? "atencion_ti" : "ti_detectada";
+    reason = tiAttendance
+      ? `Perfil ${config.profile}: ${MARKING} con atención TI verificable. ${options.tiAttendanceReason ?? ""}`.trim()
+      : `Perfil ${config.profile}: ${MARKING} reconocida por palabras clave; el texto de contexto se toma del catálogo de plantillas.`;
+  } else if (conditional.length && !tiTopics.length) {
+    status = "requiere_revision";
+    reason = `Perfil ${config.profile}: ${MARKING} requiere revisión antes de registrarla como incidencia TI.`;
   } else if (config.excludeNonTiByDefault) {
     if (config.requireTiEvidenceForNonTi && tiAttendance) {
       status = "atencion_ti";

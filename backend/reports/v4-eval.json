@@ -1,24 +1,25 @@
 {
-  "generatedAt": "2026-11-28T16:14:26.103Z",
-  "classifierVersion": "V4.0.0",
-  "dictionaryVersion": "V4.0.0-seed",
-  "dataset": "enero-diciembre sintético, separado del seed",
-  "cases": 28,
+  "generatedAt": "2026-11-28T17:51:12.140Z",
+  "classifierVersion": "V4.1.0",
+  "dictionaryVersion": "V4.1.0-seed",
+  "templatesVersion": "V4.1.0-plantillas",
+  "dataset": "enero–diciembre sintético, sin frases de noviembre",
+  "cases": 30,
   "classificationV4": {
     "precision": 1,
-    "recall": 1,
-    "f1": 1,
-    "tp": 28,
+    "recall": 0.8929,
+    "f1": 0.9434,
+    "tp": 25,
     "fp": 0,
-    "fn": 0
+    "fn": 3
   },
   "classificationV3": {
     "precision": 1,
-    "recall": 0.1429,
-    "f1": 0.25,
-    "tp": 4,
+    "recall": 0.1786,
+    "f1": 0.303,
+    "tp": 5,
     "fp": 0,
-    "fn": 24
+    "fn": 23
   },
   "associationV4": {
     "precision": 1,
@@ -29,18 +30,26 @@
     "fn": 0
   },
   "associationV3": {
-    "precision": 0.8,
-    "recall": 0.8,
-    "f1": 0.8,
-    "tp": 4,
-    "fp": 1,
-    "fn": 1
+    "precision": 0.6,
+    "recall": 0.6,
+    "f1": 0.6,
+    "tp": 3,
+    "fp": 2,
+    "fn": 2
   },
   "contextualizationFidelity": {
     "precision": 1,
     "recall": 1,
     "f1": 1,
-    "tp": 4,
+    "tp": 3,
+    "fp": 0,
+    "fn": 0
+  },
+  "contextOriginAccuracy": {
+    "precision": 1,
+    "recall": 1,
+    "f1": 1,
+    "tp": 5,
     "fp": 0,
     "fn": 0
   },
@@ -52,70 +61,59 @@
       "expected": "TI · Redes e Internet",
       "v4": "TI · Redes e Internet",
       "v3": null,
-      "v4Score": 9.34,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Redes e Internet:9.34",
-        "Operaciones · Apertura y acceso a ambientes:5.6",
-        "TI · Software y plataformas:3.5",
-        "TI · Equipos audiovisuales:1.35",
-        "Infraestructura · Electricidad y mantenimiento:0.6",
-        "Operaciones · Mobiliario y materiales:0.6",
-        "Operaciones · Limpieza y ambiente:0.45",
-        "Otros · Solicitud de apoyo sin detalle:0.15"
+        "TI · Redes e Internet:5"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "red",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Ana sobre la conectividad en salon 204 (2026-01-05 08:15). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de conectividad registrada para seguimiento"
     },
     {
       "id": "ene-02",
       "month": 1,
-      "note": "Dos categorías posibles; gana la concreta",
+      "note": "Hardware sin plataforma",
       "expected": "TI · Hardware y periféricos",
-      "v4": "TI · Hardware y periféricos",
+      "v4": null,
       "v3": null,
-      "v4Score": 14,
-      "confidence": "alta",
-      "alternatives": [
-        "TI · Hardware y periféricos:14",
-        "TI · Software y plataformas:11.7",
-        "Operaciones · Apertura y acceso a ambientes:2.8"
-      ],
-      "scope": "ti_detectada",
+      "v4Score": 0,
+      "confidence": null,
+      "ambiguous": false,
+      "alternatives": [],
+      "scope": null,
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": null,
+      "templateKey": null,
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Luis sobre el equipo y sus periféricos (2026-01-11 15:40). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": ""
     },
     {
       "id": "ene-03",
       "month": 1,
-      "note": "Respuesta cruzando medianoche",
+      "note": "Respuesta dentro de 10 minutos cruzando medianoche",
       "expected": "TI · Redes e Internet",
       "v4": "TI · Redes e Internet",
       "v3": "TI · Redes e Internet",
-      "v4Score": 9.04,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Redes e Internet:9.04",
-        "TI · Hardware y periféricos:1.85",
-        "Operaciones · Apertura y acceso a ambientes:1.7",
-        "TI · Equipos audiovisuales:1.25",
-        "TI · Impresoras:1.25",
-        "Seguridad · Salud y ambiente:1.25",
-        "Infraestructura · Electricidad y mantenimiento:1.1",
-        "Operaciones · Mobiliario y materiales:1.1",
-        "Operaciones · Limpieza y ambiente:0.95",
-        "Otros · Solicitud de apoyo sin detalle:0.65"
+        "TI · Redes e Internet:5"
       ],
       "scope": "ti_detectada",
       "status": "resuelto",
       "expectedStatus": "resuelto",
+      "origin": "SOLUCION_REAL",
+      "templateKey": null,
       "links": 1,
-      "contextualization": "El personal TI confirmó «Se reinició el punto de acceso del aula 401 y ya conecta». Se considera resuelta la conectividad en aula 401 según la evidencia disponible."
+      "contextualization": "Se reinició el punto de acceso del aula 401 y ya conecta"
     },
     {
       "id": "feb-01",
@@ -124,52 +122,38 @@
       "expected": "TI · Equipos audiovisuales",
       "v4": "TI · Equipos audiovisuales",
       "v3": null,
-      "v4Score": 16.3,
+      "v4Score": 10,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Equipos audiovisuales:16.3",
-        "Infraestructura · Electricidad y mantenimiento:2.8",
-        "Operaciones · Apertura y acceso a ambientes:1.2",
-        "TI · Impresoras:0.75",
-        "Seguridad · Salud y ambiente:0.75",
-        "TI · Hardware y periféricos:0.6",
-        "TI · Redes e Internet:0.6",
-        "Operaciones · Mobiliario y materiales:0.6",
-        "Operaciones · Limpieza y ambiente:0.45",
-        "Otros · Solicitud de apoyo sin detalle:0.15"
+        "TI · Equipos audiovisuales:10"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "audiovisuales",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Rosa sobre el equipo audiovisual en aula 110 (2026-02-02 09:05). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud relacionada con proyección registrada para seguimiento"
     },
     {
       "id": "feb-02",
       "month": 2,
       "note": "Respuesta anterior no se asocia",
       "expected": "TI · Equipos audiovisuales",
-      "v4": "TI · Equipos audiovisuales",
+      "v4": null,
       "v3": null,
-      "v4Score": 10.85,
-      "confidence": "alta",
-      "alternatives": [
-        "TI · Equipos audiovisuales:10.85",
-        "Infraestructura · Electricidad y mantenimiento:3.3",
-        "Operaciones · Apertura y acceso a ambientes:1.7",
-        "TI · Impresoras:1.25",
-        "Seguridad · Salud y ambiente:1.25",
-        "TI · Hardware y periféricos:1.1",
-        "TI · Redes e Internet:1.1",
-        "Operaciones · Mobiliario y materiales:1.1",
-        "Operaciones · Limpieza y ambiente:0.95",
-        "Otros · Solicitud de apoyo sin detalle:0.65"
-      ],
-      "scope": "ti_detectada",
+      "v4Score": 0,
+      "confidence": null,
+      "ambiguous": false,
+      "alternatives": [],
+      "scope": null,
       "status": "pendiente",
       "expectedStatus": "pendiente",
+      "origin": null,
+      "templateKey": null,
       "links": 0,
-      "contextualization": "Se registró el reporte de TI Soporte sobre el equipo audiovisual en aula 120 (2026-02-11 09:00). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": ""
     },
     {
       "id": "feb-03",
@@ -178,16 +162,19 @@
       "expected": "TI · Equipos audiovisuales",
       "v4": "TI · Equipos audiovisuales",
       "v3": null,
-      "v4Score": 2,
-      "confidence": "baja",
+      "v4Score": 10,
+      "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Equipos audiovisuales:2"
+        "TI · Equipos audiovisuales:10"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "audiovisuales",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Miguel sobre el equipo audiovisual (2026-02-18 11:20). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud relacionada con proyección registrada para seguimiento"
     },
     {
       "id": "mar-01",
@@ -196,17 +183,19 @@
       "expected": "TI · Impresoras",
       "v4": "TI · Impresoras",
       "v3": null,
-      "v4Score": 8,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Impresoras:8",
-        "Operaciones · Limpieza y ambiente:0.45"
+        "TI · Impresoras:5"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "impresoras",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Elena sobre la impresión (2026-03-07 10:10). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de impresión registrada para seguimiento"
     },
     {
       "id": "mar-02",
@@ -215,16 +204,19 @@
       "expected": "Asistencia · Marcación y asistencia",
       "v4": "Asistencia · Marcación y asistencia",
       "v3": null,
-      "v4Score": 4.85,
+      "v4Score": 4,
       "confidence": "media",
+      "ambiguous": false,
       "alternatives": [
-        "Asistencia · Marcación y asistencia:4.85"
+        "Asistencia · Marcación y asistencia:4"
       ],
-      "scope": "requiere_revision",
+      "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "marcacion_entrada",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Carlos sobre la marcación (2026-03-14 07:55). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de regularización de marcación de entrada registrada"
     },
     {
       "id": "abr-01",
@@ -233,21 +225,19 @@
       "expected": "Infraestructura · Electricidad y mantenimiento",
       "v4": "Infraestructura · Electricidad y mantenimiento",
       "v3": null,
-      "v4Score": 9.6,
-      "confidence": "alta",
+      "v4Score": 4,
+      "confidence": "media",
+      "ambiguous": false,
       "alternatives": [
-        "Infraestructura · Electricidad y mantenimiento:9.6",
-        "Operaciones · Apertura y acceso a ambientes:1.8",
-        "Operaciones · Programación de laboratorios:1.35",
-        "TI · Hardware y periféricos:0.75",
-        "TI · Redes e Internet:0.75",
-        "Operaciones · Mobiliario y materiales:0.6"
+        "Infraestructura · Electricidad y mantenimiento:4"
       ],
       "scope": "fuera_alcance",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "electricidad",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Patricia sobre el suministro eléctrico en laboratorio 2 (2026-04-03 13:30). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud sobre suministro eléctrico registrada para seguimiento"
     },
     {
       "id": "abr-02",
@@ -256,43 +246,40 @@
       "expected": "TI · Impresoras",
       "v4": "TI · Impresoras",
       "v3": null,
-      "v4Score": 4.14,
-      "confidence": "media",
+      "v4Score": 5,
+      "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Impresoras:4.14"
+        "TI · Impresoras:5"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": "pendiente",
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "impresoras",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Lucía sobre la impresión (2026-04-08 10:00). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de impresión registrada para seguimiento"
     },
     {
       "id": "abr-03",
       "month": 4,
-      "note": "Apertura sin la palabra abrir",
+      "note": "Apertura sin la palabra abrir como concepto principal",
       "expected": "Operaciones · Apertura y acceso a ambientes",
       "v4": "Operaciones · Apertura y acceso a ambientes",
-      "v3": null,
-      "v4Score": 3.4,
+      "v3": "Operaciones · Apertura y acceso a ambientes",
+      "v4Score": 4,
       "confidence": "media",
+      "ambiguous": false,
       "alternatives": [
-        "Operaciones · Apertura y acceso a ambientes:3.4",
-        "TI · Hardware y periféricos:1.35",
-        "TI · Redes e Internet:1.35",
-        "TI · Equipos audiovisuales:0.75",
-        "TI · Impresoras:0.75",
-        "Seguridad · Salud y ambiente:0.75",
-        "Infraestructura · Electricidad y mantenimiento:0.6",
-        "Operaciones · Mobiliario y materiales:0.6",
-        "Operaciones · Limpieza y ambiente:0.45",
-        "Otros · Solicitud de apoyo sin detalle:0.15"
+        "Operaciones · Apertura y acceso a ambientes:4"
       ],
       "scope": "fuera_alcance",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "apertura",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Javier sobre la apertura del ambiente en aula 305 (2026-04-21 16:45). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de apertura del ambiente registrada para seguimiento"
     },
     {
       "id": "may-01",
@@ -301,62 +288,62 @@
       "expected": "Operaciones · Mobiliario y materiales",
       "v4": "Operaciones · Mobiliario y materiales",
       "v3": null,
-      "v4Score": 2.8,
-      "confidence": "baja",
+      "v4Score": 4,
+      "confidence": "media",
+      "ambiguous": false,
       "alternatives": [
-        "Operaciones · Mobiliario y materiales:2.8"
+        "Operaciones · Mobiliario y materiales:4"
       ],
       "scope": "fuera_alcance",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "mobiliario",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Lucía sobre el mobiliario y los materiales (2026-05-09 08:00). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de mobiliario registrada para seguimiento"
     },
     {
       "id": "may-02",
       "month": 5,
-      "note": "Seguimiento de TI sin solución",
+      "note": "Atención sin solución no marca resuelto",
       "expected": "TI · Software y plataformas",
       "v4": "TI · Software y plataformas",
       "v3": null,
-      "v4Score": 13.7,
+      "v4Score": 10,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Software y plataformas:13.7",
-        "TI · Hardware y periféricos:8.74",
-        "TI · Redes e Internet:1.85",
-        "Operaciones · Apertura y acceso a ambientes:1.7",
-        "TI · Equipos audiovisuales:1.25",
-        "TI · Impresoras:1.25",
-        "Seguridad · Salud y ambiente:1.25",
-        "Infraestructura · Electricidad y mantenimiento:1.1",
-        "Operaciones · Mobiliario y materiales:1.1",
-        "Operaciones · Limpieza y ambiente:0.95",
-        "Otros · Solicitud de apoyo sin detalle:0.65"
+        "TI · Software y plataformas:10"
       ],
       "scope": "ti_detectada",
-      "status": "en_atencion",
-      "expectedStatus": "en_atencion",
-      "links": 1,
-      "contextualization": "El personal TI indicó que revisaría el acceso a la plataforma institucional en aula 210 (2026-05-12 10:04). No se confirmó una solución."
+      "status": "pendiente",
+      "expectedStatus": "pendiente",
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "software",
+      "links": 0,
+      "contextualization": "Solicitud de acceso a la plataforma institucional registrada para seguimiento"
     },
     {
       "id": "may-03",
       "month": 5,
       "note": "Programación con sinónimo",
       "expected": "Operaciones · Programación de laboratorios",
-      "v4": "Operaciones · Programación de laboratorios",
+      "v4": null,
       "v3": null,
-      "v4Score": 4.2,
-      "confidence": "media",
+      "v4Score": 6,
+      "confidence": "baja",
+      "ambiguous": true,
       "alternatives": [
-        "Operaciones · Programación de laboratorios:4.2"
+        "Operaciones · Programación de laboratorios:6",
+        "TI · Hardware y periféricos:5"
       ],
-      "scope": "fuera_alcance",
+      "scope": "requiere_revision",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "REVISION_MANUAL",
+      "templateKey": null,
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Diego sobre la programación del laboratorio (2026-05-17 12:15). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Pendiente de revisión manual."
     },
     {
       "id": "jun-01",
@@ -365,18 +352,19 @@
       "expected": "Seguridad · Salud y ambiente",
       "v4": "Seguridad · Salud y ambiente",
       "v3": null,
-      "v4Score": 7,
+      "v4Score": 10,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "Seguridad · Salud y ambiente:7",
-        "TI · Impresoras:0.75",
-        "Operaciones · Limpieza y ambiente:0.45"
+        "Seguridad · Salud y ambiente:10"
       ],
       "scope": "fuera_alcance",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "seguridad",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Mariana sobre la condición de seguridad (2026-06-04 10:25). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud sobre condición de seguridad registrada para seguimiento"
     },
     {
       "id": "jun-02",
@@ -385,16 +373,19 @@
       "expected": "Otros · Solicitud de apoyo sin detalle",
       "v4": "Otros · Solicitud de apoyo sin detalle",
       "v3": null,
-      "v4Score": 0.7,
-      "confidence": "baja",
+      "v4Score": 1,
+      "confidence": "media",
+      "ambiguous": false,
       "alternatives": [
-        "Otros · Solicitud de apoyo sin detalle:0.7"
+        "Otros · Solicitud de apoyo sin detalle:1"
       ],
       "scope": "requiere_revision",
       "status": "pendiente",
       "expectedStatus": "pendiente",
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "apoyo",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Andrés sobre la solicitud de apoyo (2026-06-19 09:10). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de apoyo registrada para revisión."
     },
     {
       "id": "jul-01",
@@ -403,17 +394,19 @@
       "expected": "TI · Software y plataformas",
       "v4": "TI · Software y plataformas",
       "v3": null,
-      "v4Score": 6.25,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Software y plataformas:6.25",
-        "Operaciones · Apertura y acceso a ambientes:2.38"
+        "TI · Software y plataformas:5"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "software",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Carmen sobre el acceso a la plataforma institucional (2026-07-08 14:05). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de acceso a la plataforma institucional registrada para seguimiento"
     },
     {
       "id": "jul-02",
@@ -422,16 +415,19 @@
       "expected": "TI · Hardware y periféricos",
       "v4": "TI · Hardware y periféricos",
       "v3": null,
-      "v4Score": 3.31,
+      "v4Score": 4,
       "confidence": "media",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Hardware y periféricos:3.31"
+        "TI · Hardware y periféricos:4"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "hardware",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Ricardo sobre el equipo y sus periféricos (2026-07-22 11:35). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de revisión de equipo registrada para seguimiento"
     },
     {
       "id": "ago-01",
@@ -440,16 +436,19 @@
       "expected": "TI · Redes e Internet",
       "v4": "TI · Redes e Internet",
       "v3": null,
-      "v4Score": 21.4,
+      "v4Score": 14,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Redes e Internet:21.4"
+        "TI · Redes e Internet:14"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "red",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Silvia sobre la conectividad (2026-08-06 08:50). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de conectividad registrada para seguimiento"
     },
     {
       "id": "ago-02",
@@ -458,25 +457,19 @@
       "expected": "TI · Equipos audiovisuales",
       "v4": "TI · Equipos audiovisuales",
       "v3": null,
-      "v4Score": 12.25,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Equipos audiovisuales:12.25",
-        "TI · Hardware y periféricos:2.95",
-        "Infraestructura · Electricidad y mantenimiento:2.2",
-        "TI · Redes e Internet:1.35",
-        "Operaciones · Apertura y acceso a ambientes:1.2",
-        "TI · Impresoras:0.75",
-        "Seguridad · Salud y ambiente:0.75",
-        "Operaciones · Mobiliario y materiales:0.6",
-        "Operaciones · Limpieza y ambiente:0.45",
-        "Otros · Solicitud de apoyo sin detalle:0.15"
+        "TI · Equipos audiovisuales:5"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "audiovisuales",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Omar sobre el equipo audiovisual en aula 118 (2026-08-20 15:15). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud relacionada con proyección registrada para seguimiento"
     },
     {
       "id": "sep-01",
@@ -485,17 +478,19 @@
       "expected": "TI · Impresoras",
       "v4": "TI · Impresoras",
       "v3": null,
-      "v4Score": 10.18,
+      "v4Score": 10,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Impresoras:10.18",
-        "TI · Hardware y periféricos:3.5"
+        "TI · Impresoras:10"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "impresoras",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Beatriz sobre la impresión (2026-09-05 09:40). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de impresión registrada para seguimiento"
     },
     {
       "id": "sep-02",
@@ -504,16 +499,19 @@
       "expected": "Asistencia · Marcación y asistencia",
       "v4": "Asistencia · Marcación y asistencia",
       "v3": "Asistencia · Marcación y asistencia",
-      "v4Score": 6.78,
+      "v4Score": 8,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "Asistencia · Marcación y asistencia:6.78"
+        "Asistencia · Marcación y asistencia:8"
       ],
-      "scope": "requiere_revision",
+      "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "marcacion_salida",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Fernando sobre la marcación (2026-09-18 07:30). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de regularización de marcación de salida registrada"
     },
     {
       "id": "oct-01",
@@ -522,49 +520,40 @@
       "expected": "Seguridad · Salud y ambiente",
       "v4": "Seguridad · Salud y ambiente",
       "v3": "Seguridad · Salud y ambiente",
-      "v4Score": 7,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "Seguridad · Salud y ambiente:7",
-        "TI · Hardware y periféricos:1.35",
-        "TI · Redes e Internet:1.35",
-        "Operaciones · Apertura y acceso a ambientes:1.2",
-        "TI · Equipos audiovisuales:0.75",
-        "TI · Impresoras:0.75",
-        "Infraestructura · Electricidad y mantenimiento:0.6",
-        "Operaciones · Mobiliario y materiales:0.6",
-        "Operaciones · Limpieza y ambiente:0.45",
-        "Otros · Solicitud de apoyo sin detalle:0.15"
+        "Seguridad · Salud y ambiente:5"
       ],
       "scope": "fuera_alcance",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "seguridad",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Teresa sobre la condición de seguridad en aula 207 (2026-10-02 10:00). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud sobre condición de seguridad registrada para seguimiento"
     },
     {
       "id": "oct-02",
       "month": 10,
-      "note": "Comunicado administrativo con solicitud",
+      "note": "Solicitud de limpieza",
       "expected": "Operaciones · Limpieza y ambiente",
       "v4": "Operaciones · Limpieza y ambiente",
       "v3": null,
-      "v4Score": 3.45,
+      "v4Score": 3,
       "confidence": "media",
+      "ambiguous": false,
       "alternatives": [
-        "Operaciones · Limpieza y ambiente:3.45",
-        "TI · Redes e Internet:0.75",
-        "TI · Equipos audiovisuales:0.6",
-        "Infraestructura · Electricidad y mantenimiento:0.6",
-        "Operaciones · Apertura y acceso a ambientes:0.6",
-        "Operaciones · Mobiliario y materiales:0.6",
-        "Otros · Solicitud de apoyo sin detalle:0.15"
+        "Operaciones · Limpieza y ambiente:3"
       ],
       "scope": "fuera_alcance",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "limpieza",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Hugo sobre la limpieza del ambiente en salon (2026-10-16 13:20). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud sobre limpieza del ambiente registrada para seguimiento"
     },
     {
       "id": "nov-01",
@@ -573,17 +562,19 @@
       "expected": "TI · Redes e Internet",
       "v4": "TI · Redes e Internet",
       "v3": "TI · Redes e Internet",
-      "v4Score": 7.1,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Redes e Internet:7.1",
-        "Otros · Solicitud de apoyo sin detalle:0.7"
+        "TI · Redes e Internet:5"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "red",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Valeria sobre la conectividad (2026-11-04 09:05). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de conectividad registrada para seguimiento"
     },
     {
       "id": "nov-02",
@@ -592,25 +583,19 @@
       "expected": "TI · Hardware y periféricos",
       "v4": "TI · Hardware y periféricos",
       "v3": null,
-      "v4Score": 7.05,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Hardware y periféricos:7.05",
-        "TI · Equipos audiovisuales:3.5",
-        "Infraestructura · Electricidad y mantenimiento:2.8",
-        "TI · Redes e Internet:1.35",
-        "Operaciones · Apertura y acceso a ambientes:1.2",
-        "TI · Impresoras:0.75",
-        "Seguridad · Salud y ambiente:0.75",
-        "Operaciones · Mobiliario y materiales:0.6",
-        "Operaciones · Limpieza y ambiente:0.45",
-        "Otros · Solicitud de apoyo sin detalle:0.15"
+        "TI · Hardware y periféricos:5"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "hardware",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Alfredo sobre el equipo y sus periféricos en aula 203 (2026-11-17 10:45). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de revisión de equipo registrada para seguimiento"
     },
     {
       "id": "dic-01",
@@ -619,18 +604,19 @@
       "expected": "TI · Redes e Internet",
       "v4": "TI · Redes e Internet",
       "v3": null,
-      "v4Score": 6.8,
+      "v4Score": 5,
       "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "TI · Redes e Internet:6.8",
-        "Operaciones · Apertura y acceso a ambientes:3.74",
-        "TI · Software y plataformas:2.98"
+        "TI · Redes e Internet:5"
       ],
       "scope": "ti_detectada",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "red",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesora Natalia sobre la conectividad (2026-12-03 08:30). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud de conectividad registrada para seguimiento"
     },
     {
       "id": "dic-02",
@@ -639,22 +625,60 @@
       "expected": "Operaciones · Limpieza y ambiente",
       "v4": "Operaciones · Limpieza y ambiente",
       "v3": null,
-      "v4Score": 2.1,
-      "confidence": "baja",
+      "v4Score": 6,
+      "confidence": "alta",
+      "ambiguous": false,
       "alternatives": [
-        "Operaciones · Limpieza y ambiente:2.1",
-        "Operaciones · Apertura y acceso a ambientes:1.8",
-        "Operaciones · Programación de laboratorios:1.35",
-        "TI · Hardware y periféricos:0.75",
-        "TI · Redes e Internet:0.75",
-        "Infraestructura · Electricidad y mantenimiento:0.6",
-        "Operaciones · Mobiliario y materiales:0.6"
+        "Operaciones · Limpieza y ambiente:6"
       ],
       "scope": "fuera_alcance",
       "status": "pendiente",
       "expectedStatus": null,
+      "origin": "PLANTILLA_GENERICA",
+      "templateKey": "limpieza",
       "links": 0,
-      "contextualization": "Se registró el reporte de Profesor Sergio sobre la limpieza del ambiente en laboratorio (2026-12-15 17:10). No se identificó una atención vinculada dentro de la ventana configurada."
+      "contextualization": "Solicitud sobre limpieza del ambiente registrada para seguimiento"
+    },
+    {
+      "id": "dic-03",
+      "month": 12,
+      "note": "Categorías contradictorias: revisión manual",
+      "expected": null,
+      "v4": null,
+      "v3": null,
+      "v4Score": 10,
+      "confidence": "baja",
+      "ambiguous": true,
+      "alternatives": [
+        "TI · Impresoras:10",
+        "TI · Hardware y periféricos:5"
+      ],
+      "scope": "requiere_revision",
+      "status": "pendiente",
+      "expectedStatus": null,
+      "origin": "REVISION_MANUAL",
+      "templateKey": null,
+      "links": 0,
+      "contextualization": "Pendiente de revisión manual."
+    },
+    {
+      "id": "dic-04",
+      "month": 12,
+      "note": "Sin palabras clave: descartar",
+      "expected": null,
+      "v4": null,
+      "v3": null,
+      "v4Score": 0,
+      "confidence": null,
+      "ambiguous": false,
+      "alternatives": [],
+      "scope": null,
+      "status": "pendiente",
+      "expectedStatus": null,
+      "origin": null,
+      "templateKey": null,
+      "links": 0,
+      "contextualization": ""
     }
   ]
 }

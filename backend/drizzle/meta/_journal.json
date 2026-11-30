@@ -8,8 +8,6 @@
       "when": 1795653136488,
       "tag": "0000_heavy_thundra",
       "breakpoints": true
-<<<<<<< Updated upstream
-=======
     },
     {
       "idx": 1,
@@ -31,7 +29,6 @@
       "when": 1795882479696,
       "tag": "0003_material_swordsman",
       "breakpoints": true
->>>>>>> Stashed changes
     }
   ]
 }

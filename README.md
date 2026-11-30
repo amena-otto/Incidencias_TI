@@ -1,18 +1,6 @@
-# TI SmartDesk v1
-Registro y análisis de incidencias provenientes de conversaciones de WhatsApp.
-Stack: React + TypeScript + Vite, Node.js + Express, Neon PostgreSQL, Drizzle ORM, ExcelJS.
+# TI SmartDesk v1 · candidato a lanzamiento
 
-<<<<<<< Updated upstream
-## Inicio
-1. Requiere Node.js 20+ y una base Neon PostgreSQL.
-2. Copia `backend/.env.example` a `backend/.env` y configura `DATABASE_URL`.
-3. `cd backend && npm install && npm run db:generate && npm run db:migrate && npm run db:seed && npm run dev`
-4. En otra terminal: `cd frontend && npm install && npm run dev`
-5. Frontend http://localhost:5173; API http://localhost:3001/api.
-
-Importación de TXT/texto pegado con revisión obligatoria. Clasificación por reglas, sin IA. La exportación Excel inicial genera hoja Incidencias y Resumen. OAuth Drive se integra en la siguiente etapa; no se guardan credenciales de Google en frontend.
-=======
-Registro, revisión y análisis de incidencias institucionales originadas en conversaciones de WhatsApp. La clasificación es **heurística, basada en reglas y explicable** (motor V4): no se usa IA de pago ni se envían conversaciones a servicios externos.
+Registro, revisión y análisis de incidencias institucionales originadas en conversaciones de WhatsApp. La clasificación es **heurística, basada en palabras clave configurables y plantillas, y explicable** (motor V4.1.0): no se usa IA de pago ni se envían conversaciones a servicios externos.
 
 > **Estado:** versión candidata con backend y frontend verificados localmente. Las migraciones `0000`–`0002` están aplicadas en Neon y el administrador fue creado por el operador. La migración `0003` del clasificador V4 está **generada y revisada, pero no aplicada**: mientras tanto se usa el diccionario semilla en memoria. **No se declara lanzamiento final** hasta completar UAT, decidir formalmente sobre OAuth/Google Drive y autorizar push/PR/despliegue. Esta corrección no aplicó migraciones nuevas ni hizo escrituras adicionales en Neon. Drive sigue deshabilitado.
 
@@ -20,10 +8,11 @@ Registro, revisión y análisis de incidencias institucionales originadas en con
 
 - Importación guiada de TXT de WhatsApp (Android, iOS y escritorio) o texto pegado.
 - Previsualización obligatoria: total real de mensajes, candidatos, confianza, motivos de inclusión/exclusión, respuestas y posibles duplicados.
-- **Clasificador V4 explicable**: diccionario dinámico de 17 conceptos, normalización en español peruano, puntuación con alternativas y evidencia por término. Conserva siempre el mensaje original.
-- **Perfil exclusivo de Incidencias TI**: reglas concretas antes que genéricas, exclusión de asuntos ajenos, casos mixtos enviados a revisión y mensaje original preservado. «Me acerco» cuenta como atención, nunca como resolución.
-- **Correlación conversacional verificable**: vincula respuestas por autor, tema, ubicación, dispositivo y tiempo absoluto; un «ok» aislado o una respuesta anterior no se asocian. La contextualización distingue hechos de inferencias y muestra su evidencia.
-- **Administración del clasificador**: interfaz con permiso `config:write` para editar conceptos, revisar correcciones humanas, generar sugerencias y revertir versiones. Las correcciones nunca activan reglas globales automáticamente; V3 sigue disponible como línea base mediante `classifierEngine`.
+- **Clasificador V4.1.0 explicable**: clasificación por palabras clave del diccionario configurable, normalización en español peruano, alternativas y evidencia por término, contradicciones enviadas a revisión. Conserva siempre el mensaje original y no depende de frases de un mes concreto.
+- **Perfil exclusivo de Incidencias TI**: exclusión de asuntos ajenos, casos mixtos enviados a revisión, marcación de entrada/salida aceptada por palabras clave y mensaje original preservado.
+- **Contexto con trazabilidad**: busca soluciones o acciones técnicas concretas **sólo en los 10 minutos posteriores**; «ok», «voy» o «me acerco» nunca prueban resolución. Prioridad `SOLUCION_REAL` → `PLANTILLA_GENERICA` → `REVISION_MANUAL`; una plantilla genérica no acredita resolución.
+- **Plantillas configurables**: catálogo editable desde la interfaz, guardado en `app_settings`; el origen del texto se muestra discretamente en revisión y el texto es editable antes de confirmar. Los cambios rigen sólo para próximas importaciones.
+- **Administración del clasificador**: interfaz con permiso `config:write` para editar conceptos y plantillas, revisar correcciones humanas, generar sugerencias y revertir versiones. Las correcciones nunca activan reglas globales automáticamente; V3 sigue disponible como línea base mediante `classifierEngine`.
 - Una sola columna editable de **Docente** desde el catálogo importado; el remitente original se conserva sólo para trazabilidad y deduplicación.
 - Corrección humana de docente, categoría y contextualización antes de guardar; selección nunca automática en casos ambiguos o fuera de alcance.
 - Paginación universal 5/10/20 (por defecto 10) con selección persistente, cabecera indeterminada, contadores y confirmación antes de guardar.
@@ -43,8 +32,8 @@ Incidencias_TI/
 ├── backend/                 # Express + TypeScript + Zod + Drizzle + ExcelJS
 │   ├── src/auth/            # sesiones, contraseñas, RBAC, CSRF, auditoría
 │   ├── src/classifier/      # reglas V3, ti-scope, categorías y motor V4 explicable
-│   │   └── v4/              # normalización, detección, alcance, correlación y contextualización
-│   ├── scripts/             # evaluación sintética enero–diciembre del clasificador
+│   │   └── v4/              # palabras clave, plantillas, alcance, contexto de 10 min y trazabilidad
+│   ├── scripts/             # evaluación sintética enero–diciembre y de noviembre.txt del clasificador
 │   ├── src/config/          # variables de entorno validadas
 │   ├── src/importer/        # parser V3 de WhatsApp
 │   ├── src/lib/             # paginación compartida y utilidades
@@ -118,11 +107,11 @@ Incidencias_TI/
 ## Verificación
 
 ```bash
-cd backend && npm run typecheck && npm test && npm run eval:v4 && npm run build && npm audit
-cd frontend && npm run typecheck && npm test && npm run build && npm audit
+cd backend && npm run typecheck && npm test && npm run eval:v4 && npm run eval:v4 -- --noviembre && npm run build && npm audit
+cd frontend && npm run typecheck && npm test -- --run && npm run build && npm audit
 ```
 
-Resultados finales de esta rama: backend **61/61** pruebas, frontend **27/27** pruebas en 6 archivos, typecheck y builds correctos en ambos paquetes. `npm run eval:v4` evalúa 28 casos sintéticos enero–diciembre: V4 obtiene F1=1 en clasificación y asociación, con fidelidad de contextualización 1; V3 queda como línea base (F1=0.25 en clasificación). Vite genera chunks separados por vista, incluido `ClasificadorPage`; el aviso de chunk grande ya no aparece. El detalle está en [docs/TEST-REPORT.md](docs/TEST-REPORT.md) y [docs/CLASSIFIER-V4.md](docs/CLASSIFIER-V4.md).
+Resultados finales de esta rama: backend **67/67** pruebas (15 del clasificador V4), frontend **28/28** pruebas en 6 archivos, typecheck y builds correctos en ambos paquetes. `npm run eval:v4` evalúa 30 casos sintéticos enero–diciembre sin frases de noviembre: V4 obtiene F1=0.9434 en clasificación y F1=1 en asociación, con fidelidad y precisión del origen = 1; V3 queda como línea base (F1=0.303 en clasificación, 0.6 en asociación). `npm run eval:v4 -- --noviembre` analiza 591 mensajes del archivo real sin escrituras en Neon: V4 detecta 98 (40 seleccionables, 13 ambiguos) frente a 41 de V3; los informes están en `backend/reports/v4-eval.json` y `backend/reports/noviembre-eval.json`. Vite genera chunks separados por vista, incluido `ClasificadorPage`; el aviso de chunk grande ya no aparece. El detalle está en [docs/TEST-REPORT.md](docs/TEST-REPORT.md) y [docs/CLASSIFIER-V4.md](docs/CLASSIFIER-V4.md).
 
 ## Documentación
 
@@ -141,6 +130,5 @@ Resultados finales de esta rama: backend **61/61** pruebas, frontend **27/27** p
 
 - Migraciones `0000`, `0001` y `0002` aplicadas en Neon y seed ejecutado; el administrador fue creado por el operador. `0003_material_swordsman.sql` (tablas del clasificador V4) está generada, es aditiva y **no se aplicó** ni se hicieron nuevas escrituras en esta corrección.
 - No se usan datos reales en pruebas: los fixtures son sintéticos.
-- No se realizó push, PR, merge ni despliegue; la rama de trabajo es `feat/smartdesk-final-release`.
+- No se realizó push, PR, merge ni despliegue; la rama de trabajo es `clasificador-v3` (HEAD `64099ae`).
 - La descarga local de Excel siempre está disponible; `/api/drive/upload` responde `503` hasta que se habilite de forma explícita.
->>>>>>> Stashed changes

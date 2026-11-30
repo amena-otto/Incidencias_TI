@@ -3,7 +3,7 @@ import { Cpu } from "lucide-react";
 import { api, query } from "../lib/api";
 import type {
   ClassifierConcept, ClassifierEngine, ClassifierFeedback, ClassifierOverview,
-  ClassifierRuleVersion, ClassifierSuggestion,
+  ClassifierRuleVersion, ClassifierSuggestion, ContextTemplate, TemplateFeedback,
 } from "../lib/types";
 import {
   Badge, Button, EmptyState, ErrorBanner, Field, Input, Loading, NoPermission,
@@ -23,6 +23,9 @@ export function ClasificadorPage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [feedback, setFeedback] = useState<ClassifierFeedback[]>([]);
+  const [templateFeedback, setTemplateFeedback] = useState<TemplateFeedback[]>([]);
+  const [templates, setTemplates] = useState<ContextTemplate[]>([]);
+  const [templateDrafts, setTemplateDrafts] = useState<Record<string, string>>({});
   const [suggestions, setSuggestions] = useState<ClassifierSuggestion[]>([]);
   const [versions, setVersions] = useState<ClassifierRuleVersion[]>([]);
   const [newSynonyms, setNewSynonyms] = useState<Record<string, string>>({});
@@ -34,10 +37,11 @@ export function ClasificadorPage() {
     if (!allowed) return;
     setError(null);
     try {
-      const [overviewResult, conceptsResult, feedbackResult, suggestionsResult, versionsResult] = await Promise.all([
+      const [overviewResult, conceptsResult, feedbackResult, templatesResult, suggestionsResult, versionsResult] = await Promise.all([
         api.get<ClassifierOverview>("/classifier"),
         api.get<ConceptList>(`/classifier/concepts${query({ q: search, category })}`),
-        api.get<{ entries: ClassifierFeedback[] }>("/classifier/feedback?limit=50"),
+        api.get<{ entries: ClassifierFeedback[]; templateEntries: TemplateFeedback[] }>("/classifier/feedback?limit=50"),
+        api.get<{ templates: ContextTemplate[] }>("/classifier/templates"),
         api.get<{ suggestions: ClassifierSuggestion[] }>("/classifier/suggestions"),
         api.get<{ versions: ClassifierRuleVersion[] }>("/classifier/versions"),
       ]);
@@ -45,6 +49,9 @@ export function ClasificadorPage() {
       setEngine(overviewResult.data.engine);
       setConcepts(conceptsResult.data.concepts);
       setFeedback(feedbackResult.data.entries);
+      setTemplateFeedback(feedbackResult.data.templateEntries ?? []);
+      setTemplates(templatesResult.data.templates);
+      setTemplateDrafts(Object.fromEntries(templatesResult.data.templates.map((template) => [template.key, template.text])));
       setSuggestions(suggestionsResult.data.suggestions);
       setVersions(versionsResult.data.versions);
     } catch (caught) {
@@ -96,6 +103,7 @@ export function ClasificadorPage() {
               <div><span>Motor activo</span><strong>{overview.engine}</strong></div>
               <div><span>Versión del clasificador</span><strong>{overview.classifierVersion}</strong></div>
               <div><span>Versión del diccionario</span><strong>{overview.dictionaryVersion}</strong></div>
+              <div><span>Versión de plantillas</span><strong>{overview.templatesVersion}</strong></div>
               <div><span>Almacenamiento</span><strong>{overview.storage}</strong></div>
               <div><span>Conceptos activos</span><strong>{overview.activeConcepts} / {overview.concepts}</strong></div>
               <div><span>Modelo estadístico local</span><strong>{overview.statisticalModel.enabled ? "activo" : "deshabilitado"}</strong></div>
@@ -163,14 +171,57 @@ export function ClasificadorPage() {
             )}
           </Panel>
 
+          <Panel title="Plantillas de contextualización" subtitle="Texto genérico por categoría. Editar no cambia importaciones anteriores ni prueba resolución.">
+            {templates.length === 0 ? <EmptyState title="Sin plantillas" description="Use el catálogo semilla del backend." /> : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead><tr><th>Clave</th><th>Categoría</th><th>Texto</th><th>Estado</th><th>Acciones</th></tr></thead>
+                  <tbody>
+                    {templates.map((template) => (
+                      <tr key={template.key}>
+                        <td><strong>{template.key}</strong>{template.direction && <><br /><small className="muted">{template.direction}</small></>}</td>
+                        <td>{template.category}</td>
+                        <td>
+                          <TextArea aria-label={`Plantilla ${template.key}`} rows={2}
+                            value={templateDrafts[template.key] ?? template.text}
+                            onChange={(event) => setTemplateDrafts((current) => ({ ...current, [template.key]: event.target.value }))} />
+                        </td>
+                        <td><Badge tone={template.active ? "success" : "neutral"}>{template.active ? "activa" : "inactiva"}</Badge></td>
+                        <td>
+                          <div className="inline-form">
+                            <Button disabled={busy} onClick={() => void run(() => api.patch(`/classifier/templates/${encodeURIComponent(template.key)}`, {
+                              text: templateDrafts[template.key] ?? template.text,
+                            }), "Plantilla actualizada para próximas importaciones.")}>Guardar</Button>
+                            <Button disabled={busy} onClick={() => void run(() => api.patch(`/classifier/templates/${encodeURIComponent(template.key)}`, {
+                              active: !template.active,
+                            }), template.active ? "Plantilla desactivada." : "Plantilla activada.")}>
+                              {template.active ? "Desactivar" : "Activar"}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+
           <div className="two-columns">
             <Panel title="Retroalimentación" subtitle="Correcciones humanas al confirmar una importación. Nunca crean reglas globales solas.">
-              {feedback.length === 0 ? <EmptyState title="Sin correcciones" /> : (
+              {feedback.length === 0 && templateFeedback.length === 0 ? <EmptyState title="Sin correcciones" /> : (
                 <ul className="formula-list">
                   {feedback.slice(0, 20).map((entry, index) => (
                     <li key={`${entry.reviewedAt}-${index}`}>
                       <strong>{entry.suggestedCategory} → {entry.correctedCategory}</strong>
                       <br /><small className="muted">{entry.reviewerName} · {entry.reviewedAt} · {entry.classifierVersion}</small>
+                    </li>
+                  ))}
+                  {templateFeedback.slice(0, 20).map((entry, index) => (
+                    <li key={`template-${entry.reviewedAt}-${index}`}>
+                      <strong>Plantilla · {entry.category}</strong>
+                      <br /><small className="muted">«{entry.suggestedText}» → «{entry.correctedText}» · {entry.contextOrigin}</small>
+                      <br /><small className="muted">{entry.reviewerName} · {entry.reviewedAt}</small>
                     </li>
                   ))}
                 </ul>
@@ -227,10 +278,11 @@ export function ClasificadorPage() {
 
           <Panel title="Límites del motor" subtitle="Decisiones verificables sin IA externa de pago.">
             <ul className="formula-list">
-              <li><Cpu size={14} /> La normalización es sólo para análisis: el mensaje original permanece intacto.</li>
-              <li>La correlación exige autor, tema o ubicación verificables; un «ok» aislado nunca prueba una solución.</li>
-              <li>El perfil {overview.scope.profile} excluye asuntos no TI del flujo sin eliminar sus categorías del catálogo.</li>
-              <li>El modelo estadístico local no está activo: no hay datos etiquetados suficientes.</li>
+              <li><Cpu size={14} /> Clasificación por palabras clave del diccionario configurable; sin frases exclusivas de un mes.</li>
+              <li>Contexto real sólo en los 10 minutos posteriores; «ok», «voy» o «me acerco» no prueban resolución.</li>
+              <li>Sin solución real se usa una plantilla: no acredita resolución y se puede editar en revisión.</li>
+              <li>Las categorías contradictorias van a revisión manual; el perfil {overview.scope.profile} conserva su catálogo.</li>
+              <li>Cambios de diccionario o plantillas rigen sólo para próximas importaciones, nunca para el histórico.</li>
             </ul>
           </Panel>
         </>

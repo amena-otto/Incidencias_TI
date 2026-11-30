@@ -1,22 +1,8 @@
 import type { Msg } from "../../importer/whatsapp.js";
-import { normalizeForAnalysis } from "./normalize.js";
-import type { Contextualization, ConversationAnalysis, DetectionResult, MessageLink } from "./types.js";
-
-const TOPIC_LABELS: Record<string, string> = {
-  "TI · Redes e Internet": "la conectividad",
-  "TI · Equipos audiovisuales": "el equipo audiovisual",
-  "TI · Hardware y periféricos": "el equipo y sus periféricos",
-  "TI · Software y plataformas": "el acceso a la plataforma institucional",
-  "TI · Impresoras": "la impresión",
-  "Asistencia · Marcación y asistencia": "la marcación",
-  "Infraestructura · Electricidad y mantenimiento": "el suministro eléctrico",
-  "Operaciones · Apertura y acceso a ambientes": "la apertura del ambiente",
-  "Operaciones · Mobiliario y materiales": "el mobiliario y los materiales",
-  "Operaciones · Programación de laboratorios": "la programación del laboratorio",
-  "Operaciones · Limpieza y ambiente": "la limpieza del ambiente",
-  "Seguridad · Salud y ambiente": "la condición de seguridad",
-  "Otros · Solicitud de apoyo sin detalle": "la solicitud de apoyo",
-};
+import { marcacionDirection, selectTemplate } from "./template-seed.js";
+import type {
+  Contextualization, ConversationAnalysis, DetectionResult, MessageLink, TemplateCatalog,
+} from "./types.js";
 
 function clean(text: string, max = 240): string {
   return text.replace(/\s+/g, " ").trim().slice(0, max);
@@ -27,10 +13,6 @@ type Stamped = { date: string | Date; time: string; dateString?: string };
 function dateOf(item: Stamped): string {
   if (item.dateString) return item.dateString;
   return typeof item.date === "string" ? item.date : item.date.toISOString().slice(0, 10);
-}
-
-function stamp(item: Stamped): string {
-  return `${dateOf(item)} ${item.time}`;
 }
 
 function validDate(value: string): boolean {
@@ -49,68 +31,80 @@ function evidenceOf(report: Msg, links: MessageLink[]): Contextualization["evide
   ];
 }
 
-/** Genera texto profesional sólo con hechos verificables y marca las inferencias. */
+/**
+ * Prioridad: solución real → plantilla del catálogo → revisión manual.
+ * Una plantilla jamás se considera prueba de resolución.
+ */
 export function contextualize(
   report: Msg,
   analysis: ConversationAnalysis,
   detection: DetectionResult,
+  catalog: TemplateCatalog,
 ): Contextualization {
-  const reportNorm = normalizeForAnalysis(report.text);
-  const topic = TOPIC_LABELS[detection.categoryLabel] ?? clean(detection.categoryLabel.replace(/^.*·\s*/, ""));
-  const place = reportNorm.location ? ` en ${reportNorm.location}` : "";
-  const facts = [`Reporte de ${report.sender} (${stamp(report)}): «${clean(report.text, 180)}».`];
-  const inferences: string[] = [];
-  const used: MessageLink[] = [];
+  const facts = [`Reporte de ${report.sender} (${report.dateString} ${report.time}): «${clean(report.text, 180)}».`];
   const verifiedDates = [report, ...analysis.links].every((item) => validDate(dateOf(item)) && validTime(item.time));
   const ordered = verifiedDates && analysis.links.every((link) =>
-    Date.parse(`${link.date}T${link.time}:00Z`) >= Date.parse(`${dateOf(report)}T${report.time}:00Z`));
+    Date.parse(`${link.date}T${link.time}:00Z`) >= Date.parse(`${report.dateString}T${report.time}:00Z`));
 
-  let text: string;
-  if (analysis.solution) {
-    const solution = analysis.solution;
-    const action = analysis.technicalAction;
-    used.push(solution);
-    if (action && action !== solution) used.push(action);
-    const author = solution.isTiStaff ? "El personal TI" : `El remitente ${solution.sender}`;
-    if (action && action !== solution) {
-      text = `Se registró la acción «${clean(action.text, 180)}» y ${author} confirmó «${clean(solution.text, 180)}». Se considera resuelta ${topic}${place} según la evidencia disponible.`;
-    } else {
-      text = `${author} confirmó «${clean(solution.text, 180)}». Se considera resuelta ${topic}${place} según la evidencia disponible.`;
-    }
-    facts.push(`Confirmación de ${solution.sender} (${stamp(solution)}): «${clean(solution.text, 180)}».`);
-    if (solution.uncertain) inferences.push("La asociación de la confirmación tiene incertidumbre y requiere validación humana.");
-  } else if (analysis.technicalAction) {
-    const action = analysis.technicalAction;
-    used.push(action);
-    const author = action.isTiStaff ? "El personal TI" : `El remitente ${action.sender}`;
-    text = `${author} registró «${clean(action.text, 180)}» respecto de ${topic}${place}. No se confirmó una solución.`;
-    facts.push(`Acción registrada por ${action.sender} (${stamp(action)}): «${clean(action.text, 180)}».`);
-    inferences.push("No se infirió resolución sin confirmación explícita.");
-  } else if (analysis.attendance || analysis.followUp || analysis.displacement) {
-    const link = analysis.attendance ?? analysis.displacement ?? analysis.followUp!;
-    used.push(link);
-    const author = link.isTiStaff ? "El personal TI" : `El remitente ${link.sender}`;
-    const intent = link.stage === "desplazamiento" ? "indicó que acudiría a revisar" : link.stage === "solicitud_ubicacion" ? "solicitó la ubicación de" : "indicó que revisaría";
-    text = `${author} ${intent} ${topic}${place} (${stamp(link)}). No se confirmó una solución.`;
-    facts.push(`Atención registrada por ${link.sender} (${stamp(link)}): «${clean(link.text, 180)}».`);
-    inferences.push("La atención se infiere de la respuesta vinculada; no implica resolución.");
-    if (!link.isTiStaff) inferences.push("No se pudo confirmar que el remitente pertenezca al personal TI.");
-  } else {
-    text = `Se registró el reporte de ${report.sender} sobre ${topic}${place} (${stamp(report)}). No se identificó una atención vinculada dentro de la ventana configurada.`;
-    inferences.push("La ausencia de respuesta vinculada no significa que el asunto esté resuelto.");
+  if (detection.ambiguous) {
+    return {
+      text: "Pendiente de revisión manual.",
+      origin: "REVISION_MANUAL",
+      templateKey: null,
+      resolved: false,
+      facts,
+      inferences: ["Las palabras clave apuntan a categorías contradictorias; un humano debe decidir."],
+      evidence: evidenceOf(report, []),
+      verifiedDates: verifiedDates && ordered,
+      explanation: detection.explanation,
+    };
   }
 
-  if (analysis.requestLocation && !used.includes(analysis.requestLocation)) used.push(analysis.requestLocation);
-  if (!verifiedDates || !ordered) {
-    inferences.push("Las fechas u horas no pudieron validarse como secuencia cronológica; no se afirma un orden entre mensajes.");
+  if (analysis.solution) {
+    const solution = analysis.solution;
+    facts.push(`Solución de ${solution.sender} (${solution.date} ${solution.time}): «${clean(solution.text, 180)}».`);
+    return {
+      text: solution.text.replace(/\s+/g, " ").trim(),
+      origin: "SOLUCION_REAL",
+      templateKey: null,
+      resolved: true,
+      facts,
+      inferences: ["El texto se copió de la respuesta de WhatsApp dentro de la ventana de 10 minutos."],
+      evidence: evidenceOf(report, [solution]),
+      verifiedDates: verifiedDates && ordered,
+      explanation: `Solución real detectada. ${analysis.explanation}`,
+    };
+  }
+
+  const template = selectTemplate(catalog, detection.categoryLabel, marcacionDirection(report.text));
+  if (!template) {
+    return {
+      text: "Pendiente de revisión manual.",
+      origin: "REVISION_MANUAL",
+      templateKey: null,
+      resolved: false,
+      facts,
+      inferences: ["No hay solución real ni plantilla activa para la categoría."],
+      evidence: evidenceOf(report, []),
+      verifiedDates: verifiedDates && ordered,
+      explanation: "Sin solución real ni plantilla configurable aplicable; requiere revisión humana.",
+    };
   }
 
   return {
-    text,
+    text: template.text,
+    origin: "PLANTILLA_GENERICA",
+    templateKey: template.key,
+    resolved: false,
     facts,
-    inferences,
-    evidence: evidenceOf(report, used),
+    inferences: [
+      "Texto genérico del catálogo: no constituye evidencia de que el incidente haya sido resuelto.",
+      analysis.technicalAction
+        ? "Se registró una acción técnica concreta, pero no una solución explícita."
+        : "No se encontró una solución explícita en los 10 minutos posteriores.",
+    ],
+    evidence: evidenceOf(report, analysis.technicalAction ? [analysis.technicalAction] : []),
     verifiedDates: verifiedDates && ordered,
-    explanation: `${analysis.explanation} Contextualización construida con el reporte y ${used.length} mensaje(s) vinculados.`,
+    explanation: `Plantilla «${template.key}» del catálogo ${catalog.version}. ${analysis.explanation}`,
   };
 }

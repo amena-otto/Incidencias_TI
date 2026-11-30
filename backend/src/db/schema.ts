@@ -7,9 +7,39 @@ export const profileRole = pgEnum("profile_role", ["admin","tecnico","consulta"]
 export const profiles = pgTable("profiles", {
  id:uuid("id").defaultRandom().primaryKey(), authUserId:varchar("auth_user_id",{length:180}).unique(),
  fullName:varchar("full_name",{length:180}).notNull(), email:varchar("email",{length:254}).notNull().unique(),
+ passwordHash:varchar("password_hash",{length:255}),
  role:profileRole("role").notNull().default("tecnico"), active:boolean("active").notNull().default(true),
  createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull(), updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull()
 });
+
+/** Sesiones opacas: sólo se guarda el hash del token, nunca el token en claro. */
+export const sessions = pgTable("user_sessions", {
+ tokenHash:varchar("token_hash",{length:64}).primaryKey(),
+ profileId:uuid("profile_id").notNull().references(()=>profiles.id,{onDelete:"cascade"}),
+ csrfToken:varchar("csrf_token",{length:64}).notNull(),
+ expiresAt:timestamp("expires_at",{withTimezone:true}).notNull(),
+ createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
+},t=>({profileIdx:index("user_sessions_profile_idx").on(t.profileId)}));
+
+export const settings = pgTable("app_settings", {
+ key:varchar("key",{length:64}).primaryKey(), value:text("value").notNull(),
+ updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull()
+});
+
+/** Catálogo configurable de personal que responde institucionalmente por WhatsApp. */
+export const staffDirectory = pgTable("staff_directory", {
+ id:uuid("id").defaultRandom().primaryKey(), fullName:varchar("full_name",{length:180}).notNull(),
+ normalizedName:varchar("normalized_name",{length:180}).notNull().unique(),
+ active:boolean("active").notNull().default(true), createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
+});
+
+export const auditLogs = pgTable("audit_logs", {
+ id:uuid("id").defaultRandom().primaryKey(), actorId:uuid("actor_id").references(()=>profiles.id,{onDelete:"set null"}),
+ action:varchar("action",{length:80}).notNull(), entity:varchar("entity",{length:80}).notNull(),
+ entityId:varchar("entity_id",{length:180}), details:jsonb("details"), ipHash:varchar("ip_hash",{length:64}),
+ createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
+},t=>({createdIdx:index("audit_logs_created_idx").on(t.createdAt),actorIdx:index("audit_logs_actor_idx").on(t.actorId)}));
+
 export const teachers = pgTable("teachers", {
  id:uuid("id").defaultRandom().primaryKey(), fullName:varchar("full_name",{length:180}).notNull(),
  normalizedName:varchar("normalized_name",{length:180}).notNull(), email:varchar("email",{length:254}),
@@ -30,6 +60,7 @@ export const imports = pgTable("chat_imports", {
  id:uuid("id").defaultRandom().primaryKey(), sourceName:varchar("source_name",{length:255}),
  channel:channel("channel").notNull(), contentHash:varchar("content_hash",{length:64}).notNull(),
  totalMessages:integer("total_messages").notNull().default(0), candidateCount:integer("candidate_count").notNull().default(0),
+ duplicatesOmitted:integer("duplicates_omitted").notNull().default(0), rejectedCount:integer("rejected_count").notNull().default(0),
  importedAt:timestamp("imported_at",{withTimezone:true}).defaultNow().notNull(),
  importedBy:uuid("imported_by").references(()=>profiles.id,{onDelete:"set null"})
 },t=>({hashUnique:uniqueIndex("chat_imports_hash_uq").on(t.contentHash)}));
@@ -43,20 +74,28 @@ export const incidents = pgTable("incidents", {
  channel:channel("channel").notNull(), importId:uuid("import_id").references(()=>imports.id,{onDelete:"set null"}),
  assignedTo:uuid("assigned_to").references(()=>profiles.id,{onDelete:"set null"}),
  resolvedAt:timestamp("resolved_at",{withTimezone:true}), createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull(),
- updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull()
-},t=>({dateIdx:index("incidents_date_idx").on(t.incidentDate),teacherIdx:index("incidents_teacher_idx").on(t.teacherId),categoryIdx:index("incidents_category_idx").on(t.categoryId),statusIdx:index("incidents_status_idx").on(t.status),importIdx:index("incidents_import_idx").on(t.importId)}));
+ updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull(),
+ messageHash:varchar("message_hash",{length:64}), normalizedMessage:text("normalized_message"),
+ conversationKey:varchar("conversation_key",{length:255}), confidenceLevel:varchar("confidence_level",{length:10}),
+ confidenceExplanation:text("confidence_explanation"), suggestedStatus:varchar("suggested_status",{length:30}),
+ solution:text("solution"), teacherMatch:jsonb("teacher_match"),
+ messagePosition:integer("message_position")
+},t=>({dateIdx:index("incidents_date_idx").on(t.incidentDate),teacherIdx:index("incidents_teacher_idx").on(t.teacherId),categoryIdx:index("incidents_category_idx").on(t.categoryId),statusIdx:index("incidents_status_idx").on(t.status),importIdx:index("incidents_import_idx").on(t.importId),messageHashUnique:uniqueIndex("incidents_message_hash_uq").on(t.messageHash),normalizedIdx:index("incidents_normalized_message_idx").on(t.normalizedMessage),requesterIdx:index("incidents_requester_idx").on(t.requesterName),assignedIdx:index("incidents_assigned_idx").on(t.assignedTo)}));
 export const incidentMessages = pgTable("incident_messages", {
  id:uuid("id").defaultRandom().primaryKey(), incidentId:uuid("incident_id").notNull().references(()=>incidents.id,{onDelete:"cascade"}),
  senderName:varchar("sender_name",{length:180}).notNull(), messageText:text("message_text").notNull(),
  messageDate:timestamp("message_date",{withTimezone:true}).notNull(), messageTime:varchar("message_time",{length:5}).notNull(),
  type:messageType("type").notNull().default("otro"), contentHash:varchar("content_hash",{length:64}),
- isStaff:boolean("is_staff").notNull().default(false), createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
+ isStaff:boolean("is_staff").notNull().default(false), position:integer("position"),
+ createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
 },t=>({incidentIdx:index("incident_messages_incident_idx").on(t.incidentId),hashUnique:uniqueIndex("incident_messages_hash_uq").on(t.contentHash)}));
 export const incidentResponses = pgTable("incident_responses", {
  id:uuid("id").defaultRandom().primaryKey(), incidentId:uuid("incident_id").notNull().references(()=>incidents.id,{onDelete:"cascade"}),
  messageId:uuid("message_id").references(()=>incidentMessages.id,{onDelete:"set null"}),
  responderName:varchar("responder_name",{length:180}).notNull(), responseText:text("response_text").notNull(),
  responseDate:timestamp("response_date",{withTimezone:true}).notNull(), responseTime:varchar("response_time",{length:5}).notNull(),
+ associationConfidence:varchar("association_confidence",{length:10}).notNull().default("media"),
+ isUncertain:boolean("is_uncertain").notNull().default(false),
  createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
 },t=>({incidentIdx:index("incident_responses_incident_idx").on(t.incidentId)}));
 export const incidentHistory = pgTable("incident_history", {
