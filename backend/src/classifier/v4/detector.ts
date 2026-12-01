@@ -6,7 +6,57 @@ import type { Concept, ConceptMatch, DetectionResult, DictionarySnapshot } from 
  * Clasificación por palabras clave. Sin ventanas, sin modelos y sin frases
  * exclusivas de un mes: sólo términos del diccionario configurable.
  */
-const REQUEST_SIGNAL = /\b(?:solicit\w*|pid\w*|requier\w*|necesit\w*|ayud\w*|apoy\w*|colaboracion|favor|pueden|podria\w*|problema\w*|inconveniente\w*|falla\w*|error|no|sin|falt\w*|hace\s+falta|da[nñ]ad\w*|roto|intermitente|lent\w*|se\s+(?:cae|cayo|corta|corto|cae)|report\w*|ruido|olor|gas|zancudos|en\s+ese\s+estado|cerrad\w*|hay)\b/i;
+const REQUEST_SIGNAL = /\b(?:solicit\w*|pid\w*|requier\w*|necesit\w*|ayud\w*|apoy\w*|colaboracion|favor|pueden|podria\w*|problema\w*|inconveniente\w*|falla\w*|error|no|sin|falt\w*|hace\s+falta|da[nñ]ad\w*|roto|intermitente|intermitencia|lent\w*|ineficiente|se\s+(?:cae|cayo|corta|corto|cae)|report\w*|ruido|olor|gas|zancudos|en\s+ese\s+estado|cerrad\w*|hay|considerar|consideren|tener\s+en\s+cuenta|tengan\s+en\s+cuenta|tomar\s+en\s+cuenta|tomen\s+en\s+cuenta|dejo\s+constancia|dejar\s+constancia|constancia|revis\w*|verific\w*|chequear|proyector\w*|laptop|impresora\w*|plataforma\w*)\b/i;
+
+/**
+ * Prioridad por categoría. Las reglas específicas (red, software, audiovisual,
+ * impresoras) se imponen a la marcación, que suele ser la consecuencia visible
+ * de una falla técnica. Las categorías operativas sólo clasifican cuando no hay
+ * un problema TI específico.
+ */
+const REDES = "TI · Redes e Internet";
+const AUDIOVISUALES = "TI · Equipos audiovisuales";
+const HARDWARE = "TI · Hardware y periféricos";
+const SOFTWARE = "TI · Software y plataformas";
+const IMPRESORAS = "TI · Impresoras";
+const ASISTENCIA = "Asistencia · Marcación y asistencia";
+const ELECTRICIDAD = "Infraestructura · Electricidad y mantenimiento";
+const ACCESO = "Operaciones · Apertura y acceso a ambientes";
+const MOBILIARIO = "Operaciones · Mobiliario y materiales";
+const LABORATORIOS = "Operaciones · Programación de laboratorios";
+const LIMPIEZA = "Operaciones · Limpieza y ambiente";
+
+const CATEGORY_RANK: Record<string, number> = {
+  [REDES]: 100,
+  [SOFTWARE]: 95,
+  [AUDIOVISUALES]: 90,
+  [IMPRESORAS]: 85,
+  [ASISTENCIA]: 80,
+  [HARDWARE]: 75,
+  [ELECTRICIDAD]: 45,
+  [ACCESO]: 40,
+  [LABORATORIOS]: 35,
+  [MOBILIARIO]: 30,
+  [LIMPIEZA]: 25,
+};
+
+/** Categorías operativas que funcionan como contexto de un problema TI. */
+const CONTEXT_CATEGORIES = new Set([ACCESO, MOBILIARIO, LABORATORIOS, LIMPIEZA]);
+
+/** Pares donde una categoría es causa/consecuencia de la otra; no son dos problemas. */
+const RELATED_PAIRS = new Set([
+  [REDES, HARDWARE], [REDES, ASISTENCIA], [SOFTWARE, ASISTENCIA], [SOFTWARE, HARDWARE],
+  [AUDIOVISUALES, HARDWARE], [AUDIOVISUALES, ASISTENCIA], [IMPRESORAS, HARDWARE],
+  [ASISTENCIA, HARDWARE],
+].map(([a, b]) => [a, b].sort().join("|")));
+
+function rankOf(category: string): number {
+  return CATEGORY_RANK[category] ?? 10;
+}
+
+function isRelated(a: string, b: string): boolean {
+  return RELATED_PAIRS.has([a, b].sort().join("|"));
+}
 
 /** Términos de ubicación o cortesía: nunca definen una categoría por sí solos. */
 const CONTEXT_ONLY = new Set([
@@ -89,21 +139,33 @@ export function detect(text: string, dictionary: DictionarySnapshot): DetectionR
   const categories = [...byCategory.entries()]
     .map(([category, bucket]) => ({ category, ...bucket }))
     .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || a.category.localeCompare(b.category));
+    // La prioridad resuelve la relación causa/consecuencia: una falla de red o
+    // de acceso pesa más que la marcación o el equipo que la manifiestan.
+    .sort((a, b) => rankOf(b.category) - rankOf(a.category)
+      || b.score - a.score
+      || a.category.localeCompare(b.category));
   if (!categories.length) return null;
 
   const [best, ...rest] = categories;
-  // Una segunda categoría con evidencia fuerte (aunque el ganador repita
-  // términos) es contradictoria y debe ir a revisión manual.
-  const significant = rest.filter((entry) => entry.score >= Math.max(2, best.score * 0.45));
+  const bestRank = rankOf(best.category);
+  // Sólo hay ambigüedad cuando compiten dos problemas independientes. Una
+  // categoría operativa o una consecuencia conocida no obliga a revisión.
+  const significant = rest.filter((entry) => entry.score >= Math.max(2, best.score * 0.45)
+    && !CONTEXT_CATEGORIES.has(entry.category)
+    && !CONTEXT_CATEGORIES.has(best.category)
+    && !isRelated(best.category, entry.category));
   const ambiguous = significant.length > 0;
   const keywords = [...new Set(best.terms)];
-  const alternatives = categories.map((entry) => ({
-    category: entry.category,
-    score: entry.score,
-    justification: `Palabras clave: ${[...new Set(entry.terms)].slice(0, 5).join(", ")}`,
-    concepts: [...new Set(entry.matches.map((match) => match.conceptKey))],
-  }));
+  // Las categorías de contexto (apertura, mobiliario, limpieza, programación)
+  // no convierten un problema TI en un caso mixto.
+  const alternatives = categories
+    .filter((entry) => !(CONTEXT_CATEGORIES.has(entry.category) && bestRank > rankOf(entry.category)))
+    .map((entry) => ({
+      category: entry.category,
+      score: entry.score,
+      justification: `Palabras clave: ${[...new Set(entry.terms)].slice(0, 5).join(", ")}`,
+      concepts: [...new Set(entry.matches.map((match) => match.conceptKey))],
+    }));
 
   return {
     categoryLabel: best.category,

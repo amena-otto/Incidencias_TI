@@ -31,6 +31,8 @@ export class ContextualAnalyzer {
       staffNames: options.staffNames ?? new Set<string>(),
       tiStaffNames: options.tiStaffNames ?? options.staffNames ?? new Set<string>(),
       windowMinutes: options.windowMinutes ?? 10,
+      scanFromIndex: options.scanFromIndex,
+      windowStart: options.windowStart,
     });
   }
 

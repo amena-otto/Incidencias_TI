@@ -22,7 +22,7 @@ El roadmap se reorganiza para reflejar el estado real de la versión candidata. 
 10. ✅ Catálogo de docentes importable desde Excel, alias y coincidencias dudosas nunca automáticas.
 11. ✅ Panel web con indicadores, filtros por fecha, docente, categoría, estado y tipo.
 12. ✅ Gestión de incidencias: estados, responsable, solución, respuestas e historial.
-13. ✅ Reporte Excel de cuatro hojas con tablas, barras visuales y fórmulas; sin gráficos nativos simulados.
+13. ✅ Reporte Excel de dos hojas (`Incidencias` y `Resumen`) con tablas, barras visuales y fórmulas; sin gráficos nativos simulados.
 14. ✅ Interfaz modular, categorías servidas por API y chunks separados por vista.
 
 ## Fase 3 · Lanzamiento (bloqueante)
@@ -31,7 +31,7 @@ El roadmap se reorganiza para reflejar el estado real de la versión candidata. 
 16. ⛔ Crear administrador con credenciales inyectadas; verificar `/api/health` en entorno destino.
 17. ⛔ Ejecutar flujo completo con datos sintéticos: importar → revisar → confirmar → listar → gestionar → descargar Excel.
 18. ⛔ Completar validación en sala/UAT con personal institucional.
-19. ⛔ Autorizar push/PR/merge y ejecutar CI en GitHub Actions.
+19. ✅ Push y PR #6 autorizados y CI ejecutado en GitHub Actions; merge a `main` sigue pendiente de autorización.
 20. ⛔ Decidir formalmente mantener Drive deshabilitado o habilitarlo con OAuth y credenciales aprobadas.
 
 ## Fase 4 · Mejoras posteriores (fuera de esta candidata)

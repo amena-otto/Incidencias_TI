@@ -23,6 +23,18 @@ export function formatDateTime(value: string | null | undefined): string {
   }).format(date);
 }
 
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("es-PE", {
+    timeZone: "America/Lima",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
 export function truncate(value: string, max = 140): string {
   return value.length > max ? `${value.slice(0, max)}…` : value;
 }

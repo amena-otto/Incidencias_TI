@@ -7,6 +7,7 @@ import { analyzeConversation } from "./conversation.js";
 import { contextualize } from "./contextualizer.js";
 import { seedDictionary } from "./dictionary.js";
 import { detect } from "./detector.js";
+import { groupMessages, isClosing } from "./grouping.js";
 import { normalizeForAnalysis } from "./normalize.js";
 import { analyzeScope, DEFAULT_TI_SCOPE } from "./scope.js";
 import { marcacionDirection, seedTemplates, selectTemplate } from "./template-seed.js";
@@ -64,19 +65,34 @@ describe("Clasificador V4 · palabras clave y plantillas", () => {
     assert.equal(detect(ack[0].text, dictionary), null);
   });
 
-  it("envía a revisión las categorías contradictorias", () => {
+  it("no marca ambigüedad cuando una categoría es consecuencia de otra", () => {
     const result = detect("No hay tinta para el equipo de impresión", dictionary);
+    assert.ok(result);
+    assert.equal(result.ambiguous, false);
+    assert.equal(result.categoryLabel, "TI · Impresoras");
+    const scope = analyzeScope(result, { config: DEFAULT_TI_SCOPE });
+    assert.equal(scope.status, "ti_detectada");
+  });
+
+  it("envía a revisión dos problemas independientes de categorías distintas", () => {
+    const result = detect("No hay internet en el aula y la impresora no imprime", dictionary);
     assert.ok(result);
     assert.equal(result.ambiguous, true);
     const scope = analyzeScope(result, { config: DEFAULT_TI_SCOPE });
     assert.equal(scope.status, "requiere_revision");
   });
 
-  it("conserva la solicitud genérica como revisión, sin selección automática", () => {
+  it("conserva la solicitud genérica como candidata válida de apoyo TI", () => {
     const result = detect("Solicito su colaboración", dictionary);
     assert.equal(result?.categoryLabel, "Otros · Solicitud de apoyo sin detalle");
     assert.equal(result?.generic, true);
-    assert.equal(analyzeScope(result!, { config: DEFAULT_TI_SCOPE }).status, "requiere_revision");
+    assert.equal(analyzeScope(result!, { config: DEFAULT_TI_SCOPE }).status, "ti_detectada");
+
+    const report = manualMessage({ text: "Solicito apoyo para el aula 105 C" });
+    const generic = detect(report.text, dictionary)!;
+    assert.equal(generic.categoryLabel, "Otros · Solicitud de apoyo sin detalle");
+    const contextualization = contextualize(report, analyzeConversation([report], 0, conversationOptions), generic, catalog);
+    assert.equal(contextualization.origin, "REVISION_MANUAL");
   });
 
   it("aplica el perfil TI_INSTITUCIONAL sin borrar otras categorías", () => {
@@ -164,8 +180,8 @@ describe("Clasificador V4 · palabras clave y plantillas", () => {
     assert.ok(result.inferences.some((item) => /no constituye evidencia/.test(item)));
   });
 
-  it("marca revisión manual si no hay solución ni plantilla activa", () => {
-    const report = manualMessage({ text: "No hay tinta para el equipo de impresión" });
+  it("marca revisión manual si no hay solución ni plantilla con texto", () => {
+    const report = manualMessage({ text: "Solicito apoyo para el aula 105 C" });
     const detection = detect(report.text, dictionary)!;
     const analysis = analyzeConversation([report], 0, conversationOptions);
     const result = contextualize(report, analysis, detection, catalog);
@@ -173,6 +189,24 @@ describe("Clasificador V4 · palabras clave y plantillas", () => {
     assert.equal(result.resolved, false);
     assert.equal(result.templateKey, null);
     assert.match(result.text, /revisión manual/i);
+  });
+
+  it("agrupa fragmentos consecutivos y corta ante un cierre", () => {
+    const chat = messages([
+      "04/04/26 10:00 - Profesora Ana: No tengo internet en el aula 203",
+      "04/04/26 10:02 - Profesora Ana: Necesito apoyo por favor",
+      "04/04/26 10:04 - Profesora Ana: Ya lo solucioné",
+      "04/04/26 10:06 - Profesor Luis: La impresora no imprime",
+    ]);
+    const groups = groupMessages(chat, { dictionary, staffNames: staff });
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0].fragments.length, 2);
+    assert.match(groups[0].text, /internet/);
+    assert.match(groups[0].text, /apoyo/);
+    assert.equal(groups[1].fragments.length, 1);
+    assert.equal(isClosing("Ya lo solucioné"), true);
+    assert.equal(isClosing("No se solucionó el problema"), false);
+    assert.equal(isClosing("Aún no funciona el internet"), false);
   });
 
   it("devuelve el contrato Candidate con origen y versión, sin duplicados", async () => {

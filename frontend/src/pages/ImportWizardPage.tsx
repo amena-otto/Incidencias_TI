@@ -24,6 +24,12 @@ const ORIGIN_LABELS: Record<ContextOrigin, string> = {
   REVISION_MANUAL: "revisión manual",
 };
 
+const ORIGIN_TAGS: Record<ContextOrigin, string> = {
+  SOLUCION_REAL: "REAL",
+  PLANTILLA_GENERICA: "GENERADA",
+  REVISION_MANUAL: "REVISIÓN",
+};
+
 function originHint(candidate: PreviewCandidate): string | undefined {
   if (!candidate.contextOrigin) return undefined;
   const template = candidate.contextTemplateId ? ` · ${candidate.contextTemplateId}` : "";
@@ -258,7 +264,7 @@ export function ImportWizardPage() {
 
           <Panel
             title={`Revisión de candidatos (${selectedCount} seleccionados)`}
-            subtitle="Una sola columna de Docente, tomada del catálogo institucional. El remitente original queda en el detalle para trazabilidad."
+            subtitle="Columnas institucionales: Fecha, Hora, Docente, Mensaje, Categoría y Contextualización. La confianza y la trazabilidad quedan en «Ver detalle»."
             actions={<Button variant="primary" disabled={busy || selectedCount === 0} onClick={() => setConfirming(true)}>
               <CheckCircle2 size={16} /> Confirmar e importar
             </Button>}
@@ -319,11 +325,12 @@ export function ImportWizardPage() {
                           label="Seleccionar todos los candidatos filtrados"
                         />
                       </th>
-                      <th className="date-col">Fecha y hora</th>
+                      <th className="date-col">Fecha</th>
+                      <th className="time-col">Hora</th>
                       <th className="teacher-col">Docente</th>
-                      <th>Problema detectado</th>
+                      <th>Mensaje</th>
                       <th className="category-col">Categoría</th>
-                      <th className="confidence-col">Confianza</th>
+                      <th className="context-col">Contextualización</th>
                       <th className="action-col">Detalle</th>
                     </tr>
                   </thead>
@@ -453,7 +460,8 @@ function CandidateRow({ candidate, categories, teachers, onSelect, onPatch, onOp
         <input type="checkbox" checked={candidate.selected} aria-label={`Guardar mensaje de ${candidate.candidateId}`}
           onChange={(event) => onSelect(event.target.checked)} />
       </td>
-      <td className="nowrap">{candidate.date}<br /><small>{candidate.time}</small></td>
+      <td className="nowrap">{candidate.date}</td>
+      <td className="nowrap">{candidate.time}</td>
       <td>
         <select aria-label={`Docente de ${candidate.candidateId}`} value={candidate.teacherId ?? ""}
           onChange={(event) => onPatch({ teacherId: event.target.value || null })}>
@@ -461,14 +469,15 @@ function CandidateRow({ candidate, categories, teachers, onSelect, onPatch, onOp
           {[...options.entries()].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </td>
-      <td>
+      <td className="message-cell">
         <div className="clamp-cell" title={candidate.originalMessage}>{candidate.originalMessage}</div>
         <div className="badge-row compact-badges">
-          <Badge tone={toneFor(candidate.inclusionStatus)}>{INCLUSION_LABELS[candidate.inclusionStatus] ?? candidate.inclusionStatus}</Badge>
+          {candidate.fragments && candidate.fragments.length > 1 && (
+            <Badge tone="neutral">{candidate.fragments.length} fragmentos</Badge>
+          )}
           {candidate.mixed && <Badge tone="warning">Caso mixto</Badge>}
           {candidate.possibleDuplicate && <Badge tone="warning">Posible duplicado</Badge>}
         </div>
-        <small className="muted clamp-cell" title={candidate.inclusionReason}>{candidate.inclusionReason}</small>
       </td>
       <td>
         <select aria-label={`Categoría de ${candidate.candidateId}`} value={candidate.categoryLabel}
@@ -476,7 +485,14 @@ function CandidateRow({ candidate, categories, teachers, onSelect, onPatch, onOp
           {categoryOptions.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}
         </select>
       </td>
-      <td><Badge tone={candidate.confidence === "alta" ? "success" : candidate.confidence === "media" ? "info" : "warning"}>{candidate.confidence}</Badge></td>
+      <td className="context-cell">
+        <textarea aria-label={`Contextualización de ${candidate.candidateId}`} rows={2}
+          value={candidate.contextualization} onChange={(event) => onPatch({ contextualization: event.target.value })} />
+        {candidate.contextOrigin && (
+          <small className={`context-origin origin-${candidate.contextOrigin.toLocaleLowerCase("es")}`}
+            title={originHint(candidate)}>{ORIGIN_TAGS[candidate.contextOrigin]}</small>
+        )}
+      </td>
       <td>
         <button type="button" className="icon-btn" aria-label={`Ver detalle de ${candidate.candidateId}`} onClick={onOpenDetail}>
           <FileText size={15} />
@@ -510,8 +526,19 @@ function CandidateDetail({ candidate, categories, teachers, onClose, onPatch }: 
       <p className="context-box">{candidate.inclusionReason}</p>
 
       <div className="drawer-section">
-        <h3>Problema detectado</h3>
+        <h3>Mensaje original</h3>
         <p className="quote">{candidate.originalMessage}</p>
+        {candidate.fragments && candidate.fragments.length > 1 && (
+          <div className="fragment-list">
+            <p className="muted">Fragmentos agrupados como una sola solicitud:</p>
+            {candidate.fragments.map((fragment) => (
+              <div key={fragment.id || `${fragment.position}-${fragment.time}`} className="fragment-item">
+                <small className="muted">{fragment.date} {fragment.time} · {fragment.sender}</small>
+                <span>{fragment.text}</span>
+              </div>
+            ))}
+          </div>
+        )}
         <p className="muted">Remitente original (trazabilidad, no editable): {candidate.requesterName}</p>
         {candidate.tiTopics.length > 0 && <p className="muted">Temas TI: {candidate.tiTopics.join("; ")}</p>}
         {candidate.nonTiTopics.length > 0 && <p className="muted">Otros temas: {candidate.nonTiTopics.join("; ")}</p>}

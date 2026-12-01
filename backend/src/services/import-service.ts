@@ -28,6 +28,8 @@ export type PreviewCandidate = {
   time: string;
   requesterName: string;
   originalMessage: string;
+  /** Fragmentos originales que formaron la solicitud agrupada (V4). */
+  fragments?: Array<{ id: string; position: number; date: string; time: string; sender: string; text: string }>;
   categoryLabel: string;
   contextualization: string;
   /** Trazabilidad del texto (V4). V3 no informa origen. */
@@ -176,6 +178,7 @@ export async function createImportPreview(input: {
       time: row.time,
       requesterName: row.requesterName,
       originalMessage: row.originalMessage,
+      fragments: row.fragments,
       categoryLabel: row.categoryLabel,
       contextualization: row.contextualization,
       contextOrigin: row.contextOrigin,
@@ -219,7 +222,10 @@ export async function createImportPreview(input: {
         : `La categoría ${row.categoryLabel} no está activa en el catálogo; requiere revisión.`,
     }));
 
-  const classifiedIds = new Set(classified.map((row) => row.id));
+  const classifiedIds = new Set(classified.flatMap((row) => [
+    row.id,
+    ...(row.fragments ?? []).map((fragment) => fragment.id),
+  ]));
   for (const message of parsed.messages) {
     if (classifiedIds.has(message.id)) continue;
     const role = detectRole(message, staffNames);

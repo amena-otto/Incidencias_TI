@@ -105,6 +105,8 @@ export type PreviewCandidate = {
   /** Remitente original: se conserva para trazabilidad, no se muestra como columna editable. */
   requesterName: string;
   originalMessage: string;
+  /** Fragmentos originales agrupados por el motor V4. */
+  fragments?: Array<{ id: string; position: number; date: string; time: string; sender: string; text: string }>;
   categoryLabel: string;
   contextualization: string;
   /** Origen del texto: sólo V4; se muestra en revisión de forma discreta. */
@@ -199,13 +201,18 @@ export type IncidentListItem = {
   requesterName: string;
   originalMessage: string;
   categoryLabel: string;
+  categoryId: string | null;
   requestType: string;
   status: string;
   contextualization: string | null;
+  contextOrigin: ContextOrigin | null;
   confidenceLevel: string | null;
   possibleDuplicate: string | null;
+  teacherId: string | null;
   teacherName: string | null;
   assignedName: string | null;
+  channel: string;
+  importId: string | null;
   createdAt: string;
 };
 

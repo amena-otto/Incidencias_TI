@@ -10,6 +10,8 @@ import { asyncHandler, errors, ok } from "../lib/http.js";
 import { dateStringSchema, limaDateTime, paginationSchema, uuidSchema } from "../lib/validation.js";
 import { audit, requireAuth, requirePermission } from "../auth/middleware.js";
 import { commitImport } from "../services/import-service.js";
+import { requestTypeFor } from "../classifier/categories.js";
+import type { ContextOrigin } from "../classifier/v4/types.js";
 
 const r = Router();
 r.use(requireAuth);
@@ -32,6 +34,15 @@ const listSchema = paginationSchema().extend({
   assignedTo: uuidSchema.optional(),
   search: z.string().trim().max(120).optional(),
 });
+
+/** El origen del texto se guarda dentro de la explicación del clasificador. */
+function originFrom(explanation: string | null | undefined): ContextOrigin | null {
+  const match = /\[[^\]]*\|[^\]]*\|[^\]]*\|([^\]]*)\]/.exec(explanation ?? "");
+  const origin = match?.[1];
+  return origin === "SOLUCION_REAL" || origin === "PLANTILLA_GENERICA" || origin === "REVISION_MANUAL"
+    ? origin
+    : null;
+}
 
 r.post("/bulk", requirePermission("import"), asyncHandler(async (req, res) => {
   // Alias controlado: no permite guardar registros sin el flujo de previsualización.
@@ -73,10 +84,13 @@ r.get("/", requirePermission("incidents:read"), asyncHandler(async (req, res) =>
     db.select({
       id: incidents.id, incidentDate: incidents.incidentDate, incidentTime: incidents.incidentTime,
       requesterName: incidents.requesterName, originalMessage: incidents.originalMessage,
-      categoryLabel: incidents.categoryLabel, requestType: incidents.requestType,
+      categoryLabel: incidents.categoryLabel, categoryId: incidents.categoryId, requestType: incidents.requestType,
       status: incidents.status, contextualization: incidents.contextualization,
-      confidenceLevel: incidents.confidenceLevel, possibleDuplicate: incidents.normalizedMessage,
+      confidenceLevel: incidents.confidenceLevel, confidenceExplanation: incidents.confidenceExplanation,
+      possibleDuplicate: incidents.normalizedMessage,
+      teacherId: incidents.teacherId,
       teacherName: teachers.fullName, assignedName: profiles.fullName, createdAt: incidents.createdAt,
+      channel: incidents.channel, importId: incidents.importId,
     }).from(incidents)
       .leftJoin(teachers, eq(incidents.teacherId, teachers.id))
       .leftJoin(profiles, eq(incidents.assignedTo, profiles.id))
@@ -87,7 +101,11 @@ r.get("/", requirePermission("incidents:read"), asyncHandler(async (req, res) =>
             : q.sortBy === "status" ? asc(incidents.status) : desc(incidents.createdAt))
       .limit(q.limit).offset((q.page - 1) * q.limit),
   ]);
-  return ok(res, items, { page: q.page, limit: q.limit, total: countRow.total, totalPages: Math.ceil(countRow.total / q.limit) });
+  const itemsWithOrigin = items.map(({ confidenceExplanation, ...item }) => ({
+    ...item,
+    contextOrigin: originFrom(confidenceExplanation),
+  }));
+  return ok(res, itemsWithOrigin, { page: q.page, limit: q.limit, total: countRow.total, totalPages: Math.ceil(countRow.total / q.limit) });
 }));
 
 r.get("/filters", requirePermission("incidents:read"), asyncHandler(async (_req, res) => {
@@ -123,6 +141,9 @@ const updateSchema = z.object({
   status: z.enum(["pendiente", "en_atencion", "resuelto", "cerrado", "descartado"]).optional(),
   assignedTo: z.string().uuid().nullable().optional(),
   solution: z.string().trim().max(4000).optional(),
+  categoryLabel: z.string().trim().min(1).max(120).optional(),
+  contextualization: z.string().trim().max(4000).nullable().optional(),
+  teacherId: z.string().uuid().nullable().optional(),
 });
 
 r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, res) => {
@@ -141,10 +162,33 @@ r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, r
     throw errors.badRequest("Para marcar como resuelto se requiere registrar una solución de al menos 5 caracteres");
   }
 
+  // La categoría debe existir en el catálogo; se actualiza también su id y tipo.
+  let categoryChange: { categoryLabel: string; categoryId: string | null; requestType: ReturnType<typeof requestTypeFor> } | null = null;
+  if (parsed.data.categoryLabel) {
+    const [category] = await db.select({ id: categories.id }).from(categories)
+      .where(eq(categories.name, parsed.data.categoryLabel)).limit(1);
+    if (!category) throw errors.badRequest(`Categoría no autorizada: ${parsed.data.categoryLabel}`);
+    categoryChange = {
+      categoryLabel: parsed.data.categoryLabel,
+      categoryId: category.id,
+      requestType: requestTypeFor(parsed.data.categoryLabel),
+    };
+  }
+
+  // El docente indicado debe pertenecer al catálogo institucional.
+  if (parsed.data.teacherId) {
+    const [teacher] = await db.select({ id: teachers.id }).from(teachers)
+      .where(eq(teachers.id, parsed.data.teacherId)).limit(1);
+    if (!teacher) throw errors.badRequest("El docente indicado no existe en el catálogo");
+  }
+
   const [updated] = await db.update(incidents).set({
     ...(nextStatus ? { status: nextStatus } : {}),
     ...(parsed.data.assignedTo !== undefined ? { assignedTo: parsed.data.assignedTo } : {}),
     ...(solution ? { solution } : {}),
+    ...(categoryChange ?? {}),
+    ...(parsed.data.contextualization !== undefined ? { contextualization: parsed.data.contextualization } : {}),
+    ...(parsed.data.teacherId !== undefined ? { teacherId: parsed.data.teacherId } : {}),
     ...(nextStatus === "resuelto" ? { resolvedAt: new Date() } : {}),
     updatedAt: new Date(),
   }).where(eq(incidents.id, id)).returning();
@@ -153,12 +197,18 @@ r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, r
     incidentId: id,
     actorId: req.user!.id,
     action: "incidencia_actualizada",
-    previousValue: { status: current.status, assignedTo: current.assignedTo, solution: current.solution },
-    newValue: { status: updated.status, assignedTo: updated.assignedTo, solution: updated.solution },
+    previousValue: {
+      status: current.status, assignedTo: current.assignedTo, solution: current.solution,
+      categoryLabel: current.categoryLabel, contextualization: current.contextualization, teacherId: current.teacherId,
+    },
+    newValue: {
+      status: updated.status, assignedTo: updated.assignedTo, solution: updated.solution,
+      categoryLabel: updated.categoryLabel, contextualization: updated.contextualization, teacherId: updated.teacherId,
+    },
     notes: "Cambio registrado desde la gestión de incidencias.",
   });
   await audit(req, "incident_updated", "incidents", id, { from: current.status, to: updated.status });
-  return ok(res, updated);
+  return ok(res, { ...updated, contextOrigin: originFrom(updated.confidenceExplanation) });
 }));
 
 r.post("/:id/responses", requirePermission("incidents:write"), asyncHandler(async (req, res) => {

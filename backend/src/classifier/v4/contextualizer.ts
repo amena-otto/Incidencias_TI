@@ -76,15 +76,35 @@ export function contextualize(
     };
   }
 
+  // Una acción técnica concreta (reconectar, reinstalar, configurar…) es contexto
+  // real, aunque no afirme resolución: se registra como SOLUCION_REAL sin acreditar
+  // que el incidente quedó resuelto.
+  if (analysis.technicalAction) {
+    const action = analysis.technicalAction;
+    facts.push(`Acción técnica de ${action.sender} (${action.date} ${action.time}): «${clean(action.text, 180)}».`);
+    return {
+      text: action.text.replace(/\s+/g, " ").trim(),
+      origin: "SOLUCION_REAL",
+      templateKey: null,
+      resolved: false,
+      facts,
+      inferences: ["Se registró una acción técnica concreta, pero no una solución explícita."],
+      evidence: evidenceOf(report, [action]),
+      verifiedDates: verifiedDates && ordered,
+      explanation: `Acción técnica concreta detectada. ${analysis.explanation}`,
+    };
+  }
+
   const template = selectTemplate(catalog, detection.categoryLabel, marcacionDirection(report.text));
-  if (!template) {
+  // Una plantilla sin texto, o inexistente, no aporta contextualización: revisión.
+  if (!template || !template.text.trim()) {
     return {
       text: "Pendiente de revisión manual.",
       origin: "REVISION_MANUAL",
       templateKey: null,
       resolved: false,
       facts,
-      inferences: ["No hay solución real ni plantilla activa para la categoría."],
+      inferences: ["No hay solución real ni una plantilla activa con texto para la categoría."],
       evidence: evidenceOf(report, []),
       verifiedDates: verifiedDates && ordered,
       explanation: "Sin solución real ni plantilla configurable aplicable; requiere revisión humana.",
@@ -99,11 +119,9 @@ export function contextualize(
     facts,
     inferences: [
       "Texto genérico del catálogo: no constituye evidencia de que el incidente haya sido resuelto.",
-      analysis.technicalAction
-        ? "Se registró una acción técnica concreta, pero no una solución explícita."
-        : "No se encontró una solución explícita en los 10 minutos posteriores.",
+      "No se encontró una solución explícita en los 10 minutos posteriores.",
     ],
-    evidence: evidenceOf(report, analysis.technicalAction ? [analysis.technicalAction] : []),
+    evidence: evidenceOf(report, []),
     verifiedDates: verifiedDates && ordered,
     explanation: `Plantilla «${template.key}» del catálogo ${catalog.version}. ${analysis.explanation}`,
   };

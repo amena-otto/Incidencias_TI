@@ -19,11 +19,11 @@ No se necesita Google Drive, OAuth ni una API de IA para instalar la versión ca
 ```bash
 git clone https://github.com/amena-otto/Incidencias_TI.git
 cd Incidencias_TI
-git checkout feat/smartdesk-final-release
+git checkout main
 git pull --ff-only   # sólo si el responsable autoriza actualizar la rama
 ```
 
-La rama de trabajo actual parte de `4d60d3b` (`Merge pull request #3`). No se ha hecho push ni merge desde esta sesión.
+La rama de trabajo es `feat/v4.1-clasificacion` (base V4.1.0 `04930ce`), publicada en `origin` y asociada al PR #6. Los respaldos locales son `backup/v4.0` (`f80aadf`) y `backup/v4.1-base` (`04930ce`). No se ha hecho merge a `main`.
 
 ## 3. Variables de entorno del backend
 
@@ -181,7 +181,7 @@ cd frontend && npm run build && npm run preview
 | `GET /api/config` | Zona horaria `America/Lima`, versión `1.0.0-final-candidate` |
 | `GET /api/categories` | 13 categorías activas |
 | `GET /api/drive/status` | `enabled: false` con motivo explícito |
-| Descarga de `/api/reports/xlsx` | Archivo `.xlsx` de cuatro hojas |
+| Descarga de `/api/reports/xlsx` | Archivo `.xlsx` de dos hojas: `Incidencias` y `Resumen` |
 | Importación de un TXT sintético | Preview con total real y confirmación explícita |
 
 Si `/api/health` devuelve `503` con `DATABASE_UNAVAILABLE`, revisa `DATABASE_URL`, SSL, red y que la base exista. El frontend mostrará el estado real en **Configuración**.

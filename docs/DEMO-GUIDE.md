@@ -17,7 +17,7 @@ Guion para presentar TI SmartDesk con **datos sintéticos**. No uses conversacio
 | 2:15–3:00 | Abrir el detalle del candidato del proyector | Mensaje original, remitente de trazabilidad, regla concreta, seguimiento y confirmación. «Voy a verificar» es atención, no resolución; la confirmación explícita sí permite estado sugerido `resuelto`. |
 | 3:00–3:30 | **Confirmar e importar** | Registros guardados, respuestas asociadas, token opaco consumido; el servidor reconstruye los datos. |
 | 3:30–4:15 | **Incidencias** → filtrar por categoría → abrir → cambiar estado | `pendiente → en_atencion → resuelto` con solución de al menos 5 caracteres; historial con actor y cambios. |
-| 4:15–4:45 | **Dashboard** y **Reportes** → descargar Excel | Indicadores reales y archivo `.xlsx` con cuatro hojas. La tarjeta de Drive sigue deshabilitada; la descarga directa funciona igual. |
+| 4:15–4:45 | **Dashboard** y **Reportes** → descargar Excel | Indicadores reales y archivo `.xlsx` con dos hojas (`Incidencias` y `Resumen`). La tarjeta de Drive sigue deshabilitada; la descarga directa funciona igual. |
 | 4:45–5:00 | Recargar listado y volver a importar el mismo TXT → **Cerrar sesión** | Persistencia en Neon, prevención de duplicados por huella/hash y sesión eliminada al salir. |
 
 ## Conversación sintética

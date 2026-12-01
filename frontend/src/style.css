@@ -112,8 +112,10 @@ td select, td input:not([type="checkbox"]), td textarea { min-width: 0; font-siz
 tbody tr:last-child td { border-bottom: 0; }
 .data-table .checkbox-col { width: 34px; }
 .data-table .date-col { width: 88px; }
+.data-table .time-col { width: 56px; }
 .data-table .teacher-col { width: 150px; }
 .data-table .category-col { width: 160px; }
+.data-table .context-col { width: 220px; }
 .data-table .confidence-col { width: 74px; }
 .data-table .action-col { width: 54px; text-align: center; }
 .clamp-cell { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; word-break: break-word; max-width: 100%; }
@@ -121,6 +123,13 @@ tbody tr:last-child td { border-bottom: 0; }
 .message-cell { max-width: 100%; }
 .message-cell span { display: block; white-space: pre-wrap; word-break: break-word; }
 .message-cell small { display: block; color: var(--muted); font-size: 10px; margin-top: 4px; }
+.context-cell textarea { width: 100%; min-height: 46px; resize: vertical; line-height: 1.35; }
+.context-origin { display: inline-block; margin-top: 4px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 10px; background: #f7f9fc; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .4px; }
+.origin-solucion_real { color: #1f6b4c; border-color: #c7e6d5; background: #eef8f2; }
+.origin-plantilla_generica { color: #96560d; border-color: #f3ddbc; background: #fff7ea; }
+.origin-revision_manual { color: #98231a; border-color: #f0cfca; background: #fdf0ee; }
+.fragment-list { display: flex; flex-direction: column; gap: 6px; }
+.fragment-item { display: flex; flex-direction: column; gap: 2px; border-left: 3px solid var(--line); padding: 4px 9px; background: #fbfdff; font-size: 12px; }
 .row-warning { background: #fffaf0; }
 .clickable-row { cursor: pointer; }
 .clickable-row:hover { background: #f5f9fc; }

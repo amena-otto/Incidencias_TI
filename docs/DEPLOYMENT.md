@@ -28,17 +28,18 @@ Si se usa un dominio separado para la API, configura `VITE_API_URL=https://api.e
 ## 2. Preparación del servidor
 
 ```bash
-# Node.js 20+ (verificar)
+# Node.js 24.20.0 (nvm use)
 node --version
 npm --version
 
-# Obtener código en la rama candidata
+# Obtener código; el trabajo V4.1 está en la rama del PR #6
 git clone https://github.com/amena-otto/Incidencias_TI.git
 cd Incidencias_TI
-git checkout feat/smartdesk-final-release
+git fetch origin feat/v4.1-clasificacion
+git checkout -b feat/v4.1-clasificacion origin/feat/v4.1-clasificacion
 ```
 
-Se validó localmente con Node v24.20.0 / npm 12.2.0; CI usa Node 20.
+Se validó localmente con Node v24.20.0 / npm 12.2.0; CI usa la misma versión 24.20.0 en backend y frontend.
 
 ## 3. Variables de entorno de producción
 
@@ -183,7 +184,7 @@ Si la API está en `api.ejemplo.edu.pe`:
 | Login con administrador nominal | Cookie `Secure; HttpOnly; SameSite=Strict` |
 | `GET /api/auth/me` | `authenticated: true` y `csrfToken` |
 | Importar TXT sintético | Preview con total real y confirmación |
-| Descargar reporte | XLSX de cuatro hojas |
+| Descargar reporte | XLSX de dos hojas (`Incidencias`, `Resumen`) |
 | `GET /api/drive/status` | `enabled: false` |
 | `npm audit --audit-level=high` en ambos paquetes | 0 vulnerabilidades |
 | Revisar `journalctl -u smartdesk-api` | Sin secretos ni cuerpos de conversación en logs |
@@ -215,7 +216,7 @@ La versión candidata está preparada para **una instancia**. Si se escala:
 
 ## 13. Checklist de publicación
 
-1. Node 20+ y dependencias instaladas con `npm ci`.
+1. Node 24.20.0 (`.nvmrc`) y dependencias instaladas con `npm ci`.
 2. Build de backend y frontend correctos.
 3. CI verde: typecheck, test, build y audit en ambos paquetes.
 4. Migraciones aplicadas en la base correcta y con autorización.
