@@ -2,7 +2,8 @@ import { TEMPLATE_CATALOG_VERSION, type ContextTemplate, type TemplateCatalog } 
 
 const UPDATED_AT = "2026-11-28T00:00:00.000Z";
 
-export const OTHER_CATEGORY_TEMPLATE = "Solicitud de apoyo registrada para revisión.";
+/** El apoyo general no tiene texto fijo: queda pendiente de completar por el revisor. */
+export const OTHER_CATEGORY_TEMPLATE = "";
 
 /**
  * Catálogo semilla: valores iniciales del catálogo configurable.
@@ -13,37 +14,37 @@ export const OTHER_CATEGORY_TEMPLATE = "Solicitud de apoyo registrada para revis
 export const SEED_TEMPLATES: ContextTemplate[] = [
   {
     key: "red", category: "TI · Redes e Internet", direction: null,
-    text: "Solicitud de conectividad registrada para seguimiento", active: true,
+    text: "Se solucionó el problema de red", active: true,
     updatedAt: UPDATED_AT, version: TEMPLATE_CATALOG_VERSION,
   },
   {
     key: "audiovisuales", category: "TI · Equipos audiovisuales", direction: null,
-    text: "Solicitud relacionada con proyección registrada para seguimiento", active: true,
+    text: "Se solucionó el problema de proyección", active: true,
     updatedAt: UPDATED_AT, version: TEMPLATE_CATALOG_VERSION,
   },
   {
     key: "hardware", category: "TI · Hardware y periféricos", direction: null,
-    text: "Solicitud de revisión de equipo registrada para seguimiento", active: true,
+    text: "Se solucionó el inconveniente del equipo", active: true,
     updatedAt: UPDATED_AT, version: TEMPLATE_CATALOG_VERSION,
   },
   {
     key: "software", category: "TI · Software y plataformas", direction: null,
-    text: "Solicitud de acceso a la plataforma institucional registrada para seguimiento", active: true,
+    text: "Se solucionó el problema de acceso a la plataforma", active: true,
     updatedAt: UPDATED_AT, version: TEMPLATE_CATALOG_VERSION,
   },
   {
     key: "impresoras", category: "TI · Impresoras", direction: null,
-    text: "Solicitud de impresión registrada para seguimiento", active: true,
+    text: "Se solucionó el problema de impresión", active: true,
     updatedAt: UPDATED_AT, version: TEMPLATE_CATALOG_VERSION,
   },
   {
     key: "marcacion_entrada", category: "Asistencia · Marcación y asistencia", direction: "entrada",
-    text: "Solicitud de regularización de marcación de entrada registrada", active: true,
+    text: "Se regularizó su marcación de entrada", active: true,
     updatedAt: UPDATED_AT, version: TEMPLATE_CATALOG_VERSION,
   },
   {
     key: "marcacion_salida", category: "Asistencia · Marcación y asistencia", direction: "salida",
-    text: "Solicitud de regularización de marcación de salida registrada", active: true,
+    text: "Se regularizó su marcación de salida", active: true,
     updatedAt: UPDATED_AT, version: TEMPLATE_CATALOG_VERSION,
   },
   {
@@ -94,8 +95,8 @@ export function seedTemplates(): TemplateCatalog {
 /** Dirección de marcación derivada del reporte; no usa frases de un mes concreto. */
 export function marcacionDirection(text: string): "entrada" | "salida" | null {
   const value = text.toLocaleLowerCase("es");
-  const salida = /\b(?:salida|firmar\s+mi\s+salida|marcar\s+(?:mi\s+)?salida|registrar\s+(?:mi\s+)?salida)\b/.test(value);
-  const entrada = /\b(?:entrada|ingreso|firmar\s+mi\s+ingreso|marcar\s+(?:mi\s+)?(?:entrada|ingreso)|registrar\s+(?:mi\s+)?(?:entrada|ingreso))\b/.test(value);
+  const salida = /\b(?:salida|firmar\s+mi\s+salida|marcar\s+(?:mi\s+)?salida|registrar\s+(?:mi\s+)?salida|finalizar\s+(?:mi\s+)?clase|cerrar\s+(?:mi\s+)?(?:clase|asistencia)|terminar\s+(?:mi\s+)?clase)\b/.test(value);
+  const entrada = /\b(?:entrada|ingres(?:o|ar|a|e)|firmar\s+mi\s+ingreso|marcar\s+(?:mi\s+)?(?:entrada|ingreso)|registrar\s+(?:mi\s+)?(?:entrada|ingreso))\b/.test(value);
   if (salida && !entrada) return "salida";
   if (entrada && !salida) return "entrada";
   return null;

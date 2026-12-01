@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, FileSpreadsheet, HardDriveDownload } from "lucide-react";
 import { api, downloadUrl, query } from "../lib/api";
-import { limaToday, truncate } from "../lib/format";
+import { limaToday, formatDate } from "../lib/format";
 import {
   REQUEST_TYPE_LABELS, STATUS_LABELS, type FilterOptions, type IncidentListItem,
 } from "../lib/types";
@@ -11,7 +11,7 @@ import {
 } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
 
-type ReportMeta = { sheets: string[]; chartsNative: boolean; note: string };
+type ReportMeta = { sheets: string[]; columns?: string[]; chartsNative: boolean; note: string };
 type DriveStatus = { configured: boolean; enabled: boolean; reason: string; downloadAlwaysAvailable: boolean };
 
 export function ReportesPage() {
@@ -74,7 +74,7 @@ export function ReportesPage() {
 
   return (
     <>
-      <Panel title="Reporte institucional en Excel" subtitle="Cuatro hojas generadas con datos reales de PostgreSQL. La descarga queda registrada en auditoría.">
+      <Panel title="Reporte institucional en Excel" subtitle="Dos hojas: «Incidencias» con las seis columnas institucionales y «Resumen» con estadísticas y filtros. La descarga queda registrada en auditoría.">
         <ErrorBanner error={error} onClose={() => setError(null)} />
         <div className="filter-grid">
           <Field label="Desde"><Input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} /></Field>
@@ -117,16 +117,22 @@ export function ReportesPage() {
             <EmptyState title="Sin incidencias en el rango" description="Ajusta los filtros o el periodo." />
           ) : (
             <div className="tablewrap">
-              <table className="data-table">
-                <thead><tr><th className="date-col">Fecha</th><th className="teacher-col">Docente</th><th>Problema detectado</th><th className="category-col">Categoría</th><th>Estado</th></tr></thead>
+              <table className="data-table table-six">
+                <thead>
+                  <tr>
+                    <th className="date-col">Fecha</th><th className="time-col">Hora</th><th className="teacher-col">Docente</th>
+                    <th>Mensaje</th><th className="category-col">Categoría</th><th className="context-col">Contextualización</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.id}>
-                      <td className="nowrap">{row.incidentDate}<br /><small>{row.incidentTime}</small></td>
-                      <td>{row.teacherName ?? "Docente no identificado"}</td>
-                      <td><div className="clamp-cell" title={row.originalMessage}>{truncate(row.originalMessage, 110)}</div></td>
-                      <td><div className="clamp-cell" title={row.categoryLabel}>{row.categoryLabel}</div></td>
-                      <td><Badge tone={row.status === "resuelto" || row.status === "cerrado" ? "success" : row.status === "pendiente" ? "warning" : "info"}>{STATUS_LABELS[row.status] ?? row.status}</Badge></td>
+                      <td className="nowrap">{formatDate(row.incidentDate)}</td>
+                      <td className="nowrap">{row.incidentTime}</td>
+                      <td>{row.teacherName ?? row.requesterName ?? "Docente no identificado"}</td>
+                      <td><div className="clamp-cell" title={row.originalMessage}>{row.originalMessage}</div></td>
+                      <td><div className="clamp-cell" title={row.categoryLabel}>{row.categoryLabel.split("·").slice(-1)[0].trim()}</div></td>
+                      <td><div className="clamp-cell" title={row.contextualization ?? ""}>{row.contextualization || "—"}</div></td>
                     </tr>
                   ))}
                 </tbody>

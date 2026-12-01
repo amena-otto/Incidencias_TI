@@ -231,6 +231,10 @@ export type ClassificationOptions = {
   windowMinutes?: number;
   messages?: readonly Msg[];
   messageIndex?: number;
+  /** Los mensajes fragmentados se escanean después del último fragmento. */
+  scanFromIndex?: number;
+  /** La ventana de 10 minutos se mide desde el primer fragmento. */
+  windowStart?: Date;
   scope?: ScopeConfig;
   dictionary?: DictionarySnapshot;
   templates?: TemplateCatalog;

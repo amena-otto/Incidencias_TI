@@ -22,7 +22,7 @@ El roadmap se reorganiza para reflejar el estado real de la versión candidata. 
 10. ✅ Catálogo de docentes importable desde Excel, alias y coincidencias dudosas nunca automáticas.
 11. ✅ Panel web con indicadores, filtros por fecha, docente, categoría, estado y tipo.
 12. ✅ Gestión de incidencias: estados, responsable, solución, respuestas e historial.
-13. ✅ Reporte Excel de cuatro hojas con tablas, barras visuales y fórmulas; sin gráficos nativos simulados.
+13. ✅ Reporte Excel de dos hojas (`Incidencias` y `Resumen`) con tablas, barras visuales y fórmulas; sin gráficos nativos simulados.
 14. ✅ Interfaz modular, categorías servidas por API y chunks separados por vista.
 
 ## Fase 3 · Lanzamiento (bloqueante)

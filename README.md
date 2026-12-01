@@ -1,8 +1,8 @@
-# TI SmartDesk v1 · candidato a lanzamiento
+# TI SmartDesk — clasificador V4.1.0 (en desarrollo)
 
 Registro, revisión y análisis de incidencias institucionales originadas en conversaciones de WhatsApp. La clasificación es **heurística, basada en palabras clave configurables y plantillas, y explicable** (motor V4.1.0): no se usa IA de pago ni se envían conversaciones a servicios externos.
 
-> **Estado:** versión candidata con backend y frontend verificados localmente. Las migraciones `0000`–`0002` están aplicadas en Neon y el administrador fue creado por el operador. La migración `0003` del clasificador V4 está **generada y revisada, pero no aplicada**: mientras tanto se usa el diccionario semilla en memoria. **No se declara lanzamiento final** hasta completar UAT, decidir formalmente sobre OAuth/Google Drive y autorizar push/PR/despliegue. Esta corrección no aplicó migraciones nuevas ni hizo escrituras adicionales en Neon. Drive sigue deshabilitado.
+> **Estado:** versión candidata con el clasificador V4.1.0 en desarrollo sobre la rama `feat/v4.1-clasificacion` (base `04930ce`; respaldos `backup/v4.0` y `backup/v4.1-base`). Los cambios actuales están **sin confirmar**: no se hizo commit de ellos, push, PR, merge ni despliegue. La migración `0003` del clasificador V4 sigue **generada pero no aplicada** y se usa el diccionario semilla en memoria. **No se declara lanzamiento final** hasta completar UAT, validar el XLSX en sala y decidir formalmente sobre OAuth/Google Drive. Esta revisión no aplicó migraciones ni hizo escrituras en Neon. Drive sigue deshabilitado.
 
 ## Capacidades
 
@@ -21,7 +21,7 @@ Registro, revisión y análisis de incidencias institucionales originadas en con
 - Catálogo único de 13 categorías canónicas, gestionable desde la interfaz; el perfil TI sólo limita qué se importa, no elimina categorías.
 - Panel de indicadores con Recharts, filtros por periodo y comparación con el periodo anterior.
 - Gestión de incidencias: estados, responsable, solución obligatoria para `resuelto`, respuestas e historial.
-- Reporte Excel de cuatro hojas (`Dashboard`, `Incidencias`, `Resumen`, `Importaciones`) generado con ExcelJS.
+- Reporte Excel de dos hojas (`Incidencias` y `Resumen`) generado con ExcelJS, con seis columnas institucionales y fechas en formato peruano `dd/mm/yyyy`.
 - Acceso nominal con RBAC (`admin`, `tecnico`, `consulta`), sesiones opacas HttpOnly, CSRF, Origin guard, rate limiting y auditoría.
 - `/api/health` comprueba realmente `select 1` contra PostgreSQL y devuelve `503` si la base no responde.
 
@@ -111,10 +111,13 @@ cd backend && npm run typecheck && npm test && npm run eval:v4 && npm run eval:v
 cd frontend && npm run typecheck && npm test -- --run && npm run build && npm audit
 ```
 
-Resultados finales de esta rama: backend **67/67** pruebas (15 del clasificador V4), frontend **28/28** pruebas en 6 archivos, typecheck y builds correctos en ambos paquetes. `npm run eval:v4` evalúa 30 casos sintéticos enero–diciembre sin frases de noviembre: V4 obtiene F1=0.9434 en clasificación y F1=1 en asociación, con fidelidad y precisión del origen = 1; V3 queda como línea base (F1=0.303 en clasificación, 0.6 en asociación). `npm run eval:v4 -- --noviembre` analiza 591 mensajes del archivo real sin escrituras en Neon: V4 detecta 98 (40 seleccionables, 13 ambiguos) frente a 41 de V3; los informes están en `backend/reports/v4-eval.json` y `backend/reports/noviembre-eval.json`. Vite genera chunks separados por vista, incluido `ClasificadorPage`; el aviso de chunk grande ya no aparece. El detalle está en [docs/TEST-REPORT.md](docs/TEST-REPORT.md) y [docs/CLASSIFIER-V4.md](docs/CLASSIFIER-V4.md).
+Resultados ejecutados el **2026-12-01** sobre el árbol de trabajo: backend typecheck correcto, **69/69** pruebas en 10 suites y build correcto; frontend typecheck correcto, **28/28** pruebas en 6 archivos y build correcto. La comparación local contra el Excel institucional se ejecutó el 2026-11-30 con `npm run eval:noviembre` (sólo lectura): 60 filas de referencia, 48 con texto, 46 coincidencias (95,8 % sobre filas con texto), categoría 39/46 (84,8 %), 18 soluciones reales, 4 revisiones manuales, 0 revisiones injustificadas y 0 promesas tomadas como solución. El script y el informe detallado contienen datos institucionales y **no se versionan**. Las cifras anteriores de 67/67 y 61/61 corresponden a commits de respaldo y están documentadas como históricas en el [CHANGELOG](CHANGELOG.md). El detalle técnico está en [docs/TEST-REPORT.md](docs/TEST-REPORT.md) y [docs/CLASSIFIER-V4.md](docs/CLASSIFIER-V4.md).
 
 ## Documentación
 
+- [Changelog](CHANGELOG.md)
+- [Versión V4.0](docs/VERSION-V4.0.md)
+- [Versión V4.1](docs/VERSION-V4.1.md)
 - [Instalación y configuración](docs/INSTALLATION.md)
 - [Guía de uso](docs/USER-GUIDE.md)
 - [API REST](docs/API.md)
@@ -130,5 +133,6 @@ Resultados finales de esta rama: backend **67/67** pruebas (15 del clasificador 
 
 - Migraciones `0000`, `0001` y `0002` aplicadas en Neon y seed ejecutado; el administrador fue creado por el operador. `0003_material_swordsman.sql` (tablas del clasificador V4) está generada, es aditiva y **no se aplicó** ni se hicieron nuevas escrituras en esta corrección.
 - No se usan datos reales en pruebas: los fixtures son sintéticos.
-- No se realizó push, PR, merge ni despliegue; la rama de trabajo es `clasificador-v3` (HEAD `64099ae`).
+- No se realizó push, PR, merge ni despliegue; la rama de trabajo es `feat/v4.1-clasificacion` (HEAD `d9fabe0`) y los respaldos locales son `backup/v4.0` (`f80aadf`) y `backup/v4.1-base` (`04930ce`). Los cambios actuales siguen sin confirmar.
+- No se incluyen en commits `noviembre.txt`, archivos `.env`, credenciales ni informes con datos institucionales.
 - La descarga local de Excel siempre está disponible; `/api/drive/upload` responde `503` hasta que se habilite de forma explícita.

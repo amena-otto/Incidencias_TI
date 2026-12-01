@@ -32,10 +32,10 @@ Si se usa un dominio separado para la API, configura `VITE_API_URL=https://api.e
 node --version
 npm --version
 
-# Obtener código en la rama candidata
+# Obtener código publicado; el trabajo V4.1 actual aún no está publicado
 git clone https://github.com/amena-otto/Incidencias_TI.git
 cd Incidencias_TI
-git checkout feat/smartdesk-final-release
+git checkout main
 ```
 
 Se validó localmente con Node v24.20.0 / npm 12.2.0; CI usa Node 20.
@@ -183,7 +183,7 @@ Si la API está en `api.ejemplo.edu.pe`:
 | Login con administrador nominal | Cookie `Secure; HttpOnly; SameSite=Strict` |
 | `GET /api/auth/me` | `authenticated: true` y `csrfToken` |
 | Importar TXT sintético | Preview con total real y confirmación |
-| Descargar reporte | XLSX de cuatro hojas |
+| Descargar reporte | XLSX de dos hojas (`Incidencias`, `Resumen`) |
 | `GET /api/drive/status` | `enabled: false` |
 | `npm audit --audit-level=high` en ambos paquetes | 0 vulnerabilidades |
 | Revisar `journalctl -u smartdesk-api` | Sin secretos ni cuerpos de conversación en logs |

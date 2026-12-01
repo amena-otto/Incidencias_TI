@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx src/tests/run.ts",
     "eval:v4": "tsx scripts/eval-v4.ts",
+    "eval:noviembre": "tsx scripts/eval-noviembre.ts",
     "test:integration": "node scripts/integration-check.cjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

@@ -13,6 +13,8 @@ export type Candidate = {
   time: string;
   requesterName: string;
   originalMessage: string;
+  /** Fragmentos originales que formaron la solicitud agrupada. */
+  fragments?: Array<{ id: string; position: number; date: string; time: string; sender: string; text: string }>;
   categoryLabel: string;
   requestType: RequestType;
   contextualization: string;

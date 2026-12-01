@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Filter, PencilLine, RefreshCw, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { api, errorMessage, query } from "../lib/api";
-import { formatDateTime, truncate } from "../lib/format";
+import { formatDate, formatDateTime } from "../lib/format";
 import {
   ALLOWED_TRANSITIONS, REQUEST_TYPE_LABELS, STATUS_LABELS,
-  type FilterOptions, type IncidentDetail, type IncidentListItem, type Status,
+  type ContextOrigin, type FilterOptions, type IncidentDetail, type IncidentListItem, type Status,
 } from "../lib/types";
 import {
   Badge, Button, EmptyState, ErrorBanner, Field, Input, Loading, NoPermission, Pagination,
@@ -82,6 +82,18 @@ export function IncidenciasPage() {
     setCategoryId(""); setTeacherId(""); setAssignedTo(""); setPage(1);
   }
 
+  /** Edición inline: se guarda en el backend y se recarga para conservar los joins. */
+  async function patchIncident(id: string, patch: Record<string, unknown>) {
+    setError(null);
+    try {
+      await api.patch(`/incidents/${id}`, patch);
+      setNotice("Incidencia actualizada.");
+      await load();
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
   return (
     <>
       <Panel title="Registro de incidencias" subtitle="Consulta, filtra y gestiona los registros persistidos en PostgreSQL.">
@@ -131,22 +143,71 @@ export function IncidenciasPage() {
         {loading && <Loading label="Consultando incidencias…" />}
         {!loading && items.length === 0 ? <EmptyState title="Sin incidencias" description="Ajusta los filtros o importa una conversación." /> : (
           <div className="tablewrap">
-            <table className="data-table">
+            <table className="data-table table-six">
               <thead>
-                <tr><th className="date-col">Fecha</th><th className="teacher-col">Docente</th><th>Problema detectado</th><th className="category-col">Categoría</th><th>Estado</th><th className="action-col">Detalle</th></tr>
+                <tr>
+                  <th className="date-col">Fecha</th>
+                  <th className="time-col">Hora</th>
+                  <th className="teacher-col">Docente</th>
+                  <th>Mensaje</th>
+                  <th className="category-col">Categoría</th>
+                  <th className="context-col">Contextualización</th>
+                  <th className="action-col">Detalle</th>
+                </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="nowrap">{item.incidentDate}<br /><small>{item.incidentTime}</small></td>
-                    <td>{item.teacherName ?? "Docente no identificado"}</td>
-                    <td className="message-cell"><span>{truncate(item.originalMessage, 110)}</span>{item.possibleDuplicate && <Badge tone="warning">Duplicado posible</Badge>}</td>
-                    <td><div className="clamp-cell" title={item.categoryLabel}>{item.categoryLabel}</div></td>
-                    <td><StatusBadge status={item.status} /></td>
-                    <td><button type="button" className="icon-btn" aria-label={`Abrir ${item.id}`}
-                      onClick={() => void openDetail(item.id)}><PencilLine size={15} /></button></td>
-                  </tr>
-                ))}
+                {items.map((item) => {
+                  const categoryOptions = (filtersMeta?.categories ?? []).some((value) => value.name === item.categoryLabel)
+                    ? filtersMeta?.categories ?? []
+                    : [{ id: "temp", name: item.categoryLabel }, ...(filtersMeta?.categories ?? [])];
+                  return (
+                    <tr key={item.id}>
+                      <td className="nowrap">{formatDate(item.incidentDate)}</td>
+                      <td className="nowrap">{item.incidentTime}</td>
+                      <td>
+                        {can("incidents:write") ? (
+                          <select aria-label={`Docente de ${item.id}`} value={item.teacherId ?? ""}
+                            onChange={(event) => void patchIncident(item.id, { teacherId: event.target.value || null })}>
+                            <option value="">Docente no identificado</option>
+                            {(filtersMeta?.teachers ?? []).map((teacher) =>
+                              <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
+                          </select>
+                        ) : (item.teacherName ?? "Docente no identificado")}
+                      </td>
+                      <td className="message-cell">
+                        <div className="clamp-cell" title={item.originalMessage}>{item.originalMessage}</div>
+                        <div className="badge-row compact-badges">
+                          <StatusBadge status={item.status} />
+                          {item.possibleDuplicate && <Badge tone="warning">Duplicado posible</Badge>}
+                        </div>
+                      </td>
+                      <td>
+                        {can("incidents:write") ? (
+                          <select aria-label={`Categoría de ${item.id}`} value={item.categoryLabel}
+                            onChange={(event) => void patchIncident(item.id, { categoryLabel: event.target.value })}>
+                            {categoryOptions.map((category) =>
+                              <option key={category.id} value={category.name}>{category.name}</option>)}
+                          </select>
+                        ) : <div className="clamp-cell" title={item.categoryLabel}>{item.categoryLabel}</div>}
+                      </td>
+                      <td className="context-cell">
+                        {can("incidents:write") ? (
+                          <InlineContextEditor id={item.id} value={item.contextualization} origin={item.contextOrigin}
+                            onSave={(value) => patchIncident(item.id, { contextualization: value })} />
+                        ) : (
+                          <>
+                            <div className="clamp-cell" title={item.contextualization ?? ""}>{item.contextualization || "—"}</div>
+                            {item.contextOrigin && <OriginTag origin={item.contextOrigin} />}
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <button type="button" className="icon-btn" aria-label={`Abrir ${item.id}`}
+                          onClick={() => void openDetail(item.id)}><PencilLine size={15} /></button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -176,6 +237,45 @@ export function IncidenciasPage() {
 function StatusBadge({ status }: { status: string }) {
   const tone = status === "resuelto" || status === "cerrado" ? "success" : status === "pendiente" ? "warning" : status === "descartado" ? "danger" : "info";
   return <Badge tone={tone}>{STATUS_LABELS[status] ?? status}</Badge>;
+}
+
+const ORIGIN_TAGS: Record<ContextOrigin, string> = {
+  SOLUCION_REAL: "REAL",
+  PLANTILLA_GENERICA: "GENERADA",
+  REVISION_MANUAL: "REVISIÓN",
+};
+
+const ORIGIN_TITLES: Record<ContextOrigin, string> = {
+  SOLUCION_REAL: "Contexto tomado de una acción o solución real de WhatsApp; no siempre acredita resolución.",
+  PLANTILLA_GENERICA: "Texto de plantilla; no acredita que el incidente haya sido resuelto.",
+  REVISION_MANUAL: "Sin solución real ni plantilla aplicable; requiere revisión humana.",
+};
+
+function OriginTag({ origin }: { origin: ContextOrigin }) {
+  return <small className={`context-origin origin-${origin.toLocaleLowerCase("es")}`}
+    title={ORIGIN_TITLES[origin]}>{ORIGIN_TAGS[origin]}</small>;
+}
+
+/** Textarea controlado que guarda al perder el foco para no saturar la API. */
+function InlineContextEditor({ id, value, origin, onSave }: {
+  id: string;
+  value: string | null;
+  origin: ContextOrigin | null;
+  onSave: (value: string | null) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(value ?? "");
+  useEffect(() => { setDraft(value ?? ""); }, [value]);
+  return (
+    <>
+      <textarea aria-label={`Contextualización de ${id}`} rows={2} value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          const next = draft.trim();
+          if (next !== (value ?? "")) void onSave(next || null);
+        }} />
+      {origin && <OriginTag origin={origin} />}
+    </>
+  );
 }
 
 function IncidentDrawer({ detail, responsibles, canWrite, onClose, onSaved }: {
@@ -243,7 +343,7 @@ function IncidentDrawer({ detail, responsibles, canWrite, onClose, onSaved }: {
           <div>
             <small>{detail.id}</small>
             <h2>{detail.categoryLabel}</h2>
-            <p className="muted">{formatDateTime(detail.incidentDate)} · {detail.incidentTime}</p>
+            <p className="muted">{formatDate(detail.incidentDate)} · {detail.incidentTime}</p>
           </div>
           <button className="icon-btn" aria-label="Cerrar detalle" onClick={onClose}><X size={18} /></button>
         </div>

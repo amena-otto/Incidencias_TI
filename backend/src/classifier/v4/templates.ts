@@ -84,10 +84,23 @@ async function writeSetting(key: string, value: string): Promise<boolean> {
 }
 
 /** Persiste el catálogo en app_settings; sin migraciones nuevas. */
+/** Une el catálogo guardado con la semilla: conserva ediciones y agrega claves nuevas. */
+function mergeCatalog(stored: TemplateCatalog): TemplateCatalog {
+  const byKey = new Map(stored.templates.map((template) => [template.key, template]));
+  const merged: ContextTemplate[] = SEED_TEMPLATES.map((seed) => {
+    const saved = byKey.get(seed.key);
+    return saved ? { ...seed, ...saved, direction: saved.direction ?? seed.direction } : { ...seed };
+  });
+  for (const saved of stored.templates) {
+    if (!merged.some((template) => template.key === saved.key)) merged.push({ ...saved });
+  }
+  return { ...stored, templates: merged };
+}
+
 export const templateRepository = {
   async snapshot(): Promise<TemplateCatalog> {
     const stored = parseCatalog(await readSetting(CATALOG_KEY));
-    if (stored) memory = stored;
+    if (stored) memory = mergeCatalog(stored);
     return { ...memory, templates: memory.templates.map((template) => ({ ...template })) };
   },
 

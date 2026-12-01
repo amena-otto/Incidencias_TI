@@ -99,7 +99,7 @@ curl -X PATCH http://localhost:3001/api/incidents/<uuid> \
 | `PATCH` | `/api/incidents/:id` | `incidents:write` | Estado, responsable y solución |
 | `POST` | `/api/incidents/:id/responses` | `incidents:write` | Registra respuesta interna |
 | `GET` | `/api/dashboard` | `incidents:read` | Indicadores y series |
-| `GET` | `/api/reports/xlsx` | `reports:read` | Descarga Excel de cuatro hojas |
+| `GET` | `/api/reports/xlsx` | `reports:read` | Descarga Excel de dos hojas (`Incidencias`, `Resumen`) |
 | `GET` | `/api/reports/meta` | `reports:read` | Metadatos del reporte |
 | `GET` | `/api/categories` | sesión | Categorías activas, `?all=true`, búsqueda y paginación |
 | `POST` | `/api/categories` | `categories:write` | Crea categoría |

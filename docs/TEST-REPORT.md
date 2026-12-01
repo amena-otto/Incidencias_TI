@@ -1,23 +1,23 @@
 # Informe de pruebas
 
-**Fecha:** 2026-11-28
+**Fecha:** 2026-12-01
 
-**Rama:** `clasificador-v3` (HEAD `64099ae`, árbol de trabajo sin commitear)
+**Rama:** `feat/v4.1-clasificacion` (HEAD `d9fabe0`, base V4.1.0 `04930ce`, árbol de trabajo sin commitear)
 
 **Sistema:** Windows (win32), Node v24.20.0, npm 12.2.0
 
 **CI prevista:** Node 20 en GitHub Actions
 
-**Estado global:** verificación final en verde con el clasificador V4.1.0 simplificado integrado: backend 67/67, frontend 28/28, evaluación sintética de 30 casos y evaluación de `noviembre.txt`, typecheck y builds correctos; integración real de autenticación 19/19 previamente ejecutada y aún vigente porque no cambió el módulo de autenticación. La migración `0003` está generada pero **no aplicada**, por lo que V4 usa el diccionario semilla en memoria y no se hicieron escrituras nuevas en Neon. **No apto para declarar lanzamiento final** hasta completar UAT, la decisión sobre Drive/OAuth y la autorización de push/PR/despliegue.
+**Estado global:** verificación ejecutada el 2026-12-01 sobre el árbol de trabajo: backend 69/69, frontend 28/28, typecheck y builds correctos. La comparación de sólo lectura contra el Excel institucional se ejecutó el 2026-11-30 y se resume en el [CHANGELOG](../CHANGELOG.md); las cifras de evaluaciones sintéticas y la integración de autenticación son registros históricos, no reejecutados en esta sesión. La migración `0003` está generada pero **no aplicada**, por lo que V4 usa el diccionario semilla en memoria y no se hicieron escrituras nuevas en Neon. **No apto para declarar lanzamiento final** hasta completar UAT, validar el XLSX en sala, decidir sobre Drive/OAuth y autorizar push/PR/despliegue.
 
 ## 1. Resumen ejecutivo
 
 | Ámbito | Resultado |
 | --- | --- |
 | Backend typecheck | ✅ `tsc --noEmit` sin errores |
-| Backend unitarias | ✅ 67/67 pruebas en 10 suites, incluidas 15 del clasificador V4, 0 fallos |
-| Backend evaluación V4 | ✅ 30 casos enero–diciembre: F1=0.9434 en clasificación, F1=1 en asociación, fidelidad y origen=1 |
-| Backend evaluación `noviembre.txt` | ✅ 591 mensajes, sólo lectura del TXT: 98 detectados por V4 (40 seleccionables, 13 ambiguos) frente a 41 de V3 |
+| Backend unitarias | ✅ 69/69 pruebas en 10 suites, 0 fallos (ejecutadas el 2026-12-01) |
+| Backend evaluación V4 | Registro histórico de 30 casos enero–diciembre; no reejecutada en esta sesión |
+| Backend evaluación contra el Excel institucional | ✅ 60 filas de referencia, 48 con texto, 46 coincidencias; 39/46 categorías correctas; ejecutada el 2026-11-30 con `npm run eval:noviembre` |
 | Backend build | ✅ `tsc -p tsconfig.json` correcto |
 | Backend audit | ✅ `found 0 vulnerabilities` (verificación previa; sin dependencias nuevas) |
 | Frontend typecheck | ✅ `tsc --noEmit` sin errores |

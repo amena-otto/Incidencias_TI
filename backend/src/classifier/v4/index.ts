@@ -6,6 +6,7 @@ export * from "./scope.js";
 export * from "./conversation.js";
 export * from "./contextualizer.js";
 export * from "./classifier.js";
+export * from "./pipeline.js";
 export * from "./adapter.js";
 export * from "./repository.js";
 export * from "./template-seed.js";

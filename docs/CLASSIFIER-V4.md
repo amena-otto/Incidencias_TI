@@ -186,6 +186,6 @@ La interfaz `OptionalStatisticalClassifier` existe para un futuro modelo local e
 
 ## 15. Verificación local de esta entrega
 
-- Backend: `npm run typecheck`, `npm test` (67/67, incluidas 15 de V4), `npm run eval:v4`, `npm run eval:v4 -- --noviembre` y `npm run build` correctos.
-- Frontend: `npm run typecheck`, `npm test -- --run` (28/28) y `npm run build` correctos; `ClasificadorPage` se genera como chunk independiente.
+- Backend (2026-12-01): `npm run typecheck`, `npm test` (69/69) y `npm run build` correctos. Las evaluaciones `eval:v4` no se reejecutaron en esta sesión.
+- Frontend (2026-12-01): `npm run typecheck`, `npm test` (28/28) y `npm run build` correctos; `ClasificadorPage` se genera como chunk independiente.
 - Sin migraciones nuevas aplicadas y sin escrituras nuevas en Neon.

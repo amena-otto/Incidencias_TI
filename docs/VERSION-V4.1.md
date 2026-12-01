@@ -1,0 +1,54 @@
+# Versión V4.1.0
+
+## Evidencia verificada
+
+| Dato | Valor |
+| --- | --- |
+| Constantes en código | `CLASSIFIER_VERSION = "V4.1.0"`, `DICTIONARY_VERSION = "V4.1.0-seed"`, `TEMPLATE_CATALOG_VERSION = "V4.1.0-plantillas"` |
+| Commit base | `04930ce` (2026-11-30), conservado como `backup/v4.1-base` |
+| Estado actual | rama `feat/v4.1-clasificacion`, derivada de `d9fabe0`; cambios sin confirmar |
+
+El tag `v4.0-backup-antes-simplificacion` apunta a `04930ce`, pero el código de ese commit declara V4.1.0. No se debe usar ese tag como evidencia de V4.0.
+
+## Mejoras documentadas
+
+El estado de cada mejora se refiere al **árbol de trabajo actual**, no a un lanzamiento.
+
+| Mejora | Estado | Ubicación / evidencia |
+| --- | --- | --- |
+| Identificación de docentes | Implementada en la base V4.1 | Matching exacto y por alias en `backend/src/teachers`; coincidencias dudosas nunca automáticas. |
+| Identificación del personal TI | Implementada en la base V4.1 | `isStaffSender` y `tiStaffNames` en `backend/src/classifier/message-kind.ts` y `v4/conversation.ts`. |
+| Exclusión de comunicados | Implementada y reforzada | Filtros de `scope.ts` y señal de solicitud/problema en `detector.ts`; los comunicados no generan candidato. |
+| Exclusión de materiales y asuntos ajenos a TI | Implementada y reforzada | Negativos del diccionario y perfil TI: materiales, biopacks, sillas/mesas, limpieza, apertura no técnica y logística administrativa. |
+| Respuestas TI usadas como contexto | Implementada | `SOLUCION_REAL` sólo con acciones técnicas dentro de 10 minutos; acuses, promesas y respuestas de terceros se descartan. |
+| Agrupación de mensajes fragmentados | Implementada sin confirmar | `backend/src/classifier/v4/grouping.ts`; conserva todos los fragmentos y corta el grupo ante un cierre. |
+| Clasificación por diccionario configurable | Implementada | `v4/dictionary.ts`, `v4/repository.ts` y `v4/pipeline.ts`; sin frases de un mes concreto, con reglas específicas prioritarias. |
+| Plantillas genéricas | Implementadas | `v4/template-seed.ts` y `v4/templates.ts`; texto editable, fusión no destructiva, nunca acredita resolución. |
+| Tabla de seis columnas | Implementada sin confirmar | `ImportWizardPage.tsx` e `IncidenciasPage.tsx`: Fecha, Hora, Docente, Mensaje, Categoría y Contextualización, con edición inline. |
+| Comparación contra el Excel institucional | Implementada sin confirmar | Script local de evaluación de sólo lectura; métricas agregadas en `CHANGELOG.md`, datos detallados no versionados. |
+
+## Detalles del trabajo actual sin confirmar
+
+- Separación del pipeline de clasificación respecto de Neon: `adapter.ts` resuelve los snapshots y delega en `pipeline.ts`.
+- Prioridades por categoría para distinguir problema principal de consecuencia; dos problemas independientes de categorías distintas se envían a revisión.
+- Solicitudes generales de apoyo TI («solicito apoyo», «apoyo en aula 105 C») se conservan como candidatas cuando no hay palabra clave técnica.
+- Exportación Excel reducida a `Incidencias` y `Resumen`, sin columnas técnicas y con fecha peruana `dd/mm/yyyy`.
+
+## Pendiente
+
+- Confirmar los cambios en un commit de `feat/v4.1-clasificacion`.
+- Aplicar la migración `0003_material_swordsman.sql` **sólo con autorización**; hasta entonces el diccionario semilla funciona en memoria.
+- Completar UAT y validar el XLSX generado en sala.
+- Decidir formalmente sobre OAuth/Google Drive (Drive permanece deshabilitado).
+- No se hizo push, PR, merge ni despliegue; no se modificó Neon ni se confirmaron importaciones reales de forma automática.
+
+## Pruebas ejecutadas en esta sesión (2026-12-01)
+
+| Comando | Resultado |
+| --- | --- |
+| `backend npm run typecheck` | ✅ sin errores |
+| `backend npm test` | ✅ 69/69 pruebas |
+| `backend npm run build` | ✅ correcto |
+| `frontend npm run typecheck` | ✅ sin errores |
+| `frontend npm test` | ✅ 28/28 pruebas |
+| `frontend npm run build` | ✅ correcto |

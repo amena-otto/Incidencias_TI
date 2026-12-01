@@ -55,6 +55,20 @@ export function analyzeScope(
   let status: ScopeDecision["status"] = "requiere_revision";
   let reason = `Perfil ${config.profile}: se conserva la categoría para revisión humana.`;
 
+  // Una solicitud general de apoyo ("solicito apoyo", "apoyo en aula 105 C")
+  // es una candidata válida como «Solicitud de apoyo TI»; el revisor decide.
+  if (detection.generic) {
+    return {
+      status: "ti_detectada",
+      reason: `Perfil ${config.profile}: solicitud de apoyo TI sin detalle técnico; se conserva como «Solicitud de apoyo TI» para revisión y selección manual.`,
+      profile: config.profile,
+      allowedCategories: config.allowedCategories,
+      tiTopics: [detection.categoryLabel],
+      nonTiTopics: [],
+      mixed: false,
+    };
+  }
+
   if (detection.ambiguous) {
     return {
       status: "requiere_revision",
@@ -86,11 +100,6 @@ export function analyzeScope(
       status = "fuera_alcance";
       reason = `Perfil ${config.profile}: ${detection.categoryLabel} queda fuera del alcance TI. La categoría se conserva en el catálogo y en la revisión.`;
     }
-  }
-
-  if (detection.generic) {
-    status = "requiere_revision";
-    reason = `Perfil ${config.profile}: solicitud sin detalle; no se registra automáticamente.`;
   }
 
   return { status, reason, profile: config.profile, allowedCategories: config.allowedCategories, tiTopics, nonTiTopics, mixed };

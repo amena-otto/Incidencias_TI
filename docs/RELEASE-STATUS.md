@@ -6,7 +6,7 @@ Este es el seguimiento previo al informe final. **No es aún el informe final de
 
 | # | Punto | Estado | Evidencia / pendiente |
 | ---: | --- | --- | --- |
-| 1 | Rama de trabajo correcta y base actualizada | ✅ | `feat/smartdesk-final-release` desde `4d60d3b` (`Merge PR #3`). Sin push, PR ni merge a `main`. |
+| 1 | Rama de trabajo correcta y base actualizada | ✅ | `feat/v4.1-clasificacion` desde `d9fabe0`, base V4.1.0 `04930ce`; respaldos `backup/v4.0` y `backup/v4.1-base`. Sin push, PR ni merge a `main`. |
 | 2 | Stack solicitado respetado | ✅ | React 18 + TS + Vite 8 + CSS + Lucide; Node 20+ + Express + TS + Zod + Multer + Helmet + CORS; Neon + Drizzle; ExcelJS. |
 | 3 | Backend reorganizado por módulos | ✅ | `config`, `lib`, `auth`, `classifier`, `importer`, `services`, `routes`, `teachers`, `tests`. |
 | 4 | Frontend refactorizado por módulos | ✅ | `auth`, `components`, `lib`, `pages`, `tests`; vistas con lazy loading; eliminadas categorías hardcodeadas y vista JSON. |
@@ -18,7 +18,7 @@ Este es el seguimiento previo al informe final. **No es aún el informe final de
 | 10 | Importación segura en dos fases | ⚠️ | Perfil exclusivo TI: exclusiones y motivos en memoria, casos mixtos a revisión, `ack`/atención no resolución, una sola columna Docente, excluidos no seleccionables, paginación/selección persistentes y confirmación inline. Preview con token opaco; commit valida categorías/docentes, guarda `requestType`/`categoryId` y reconstruye datos en servidor. Falta ejecutar flujo completo con datos sintéticos en Neon. |
 | 11 | Gestión de incidencias | ⚠️ | Listado con paginación 5/10/20, filtros, tabla compacta, detalle en drawer, transiciones, solución obligatoria, responsable, respuestas e historial implementados. Falta UAT. |
 | 12 | Panel de indicadores | ⚠️ | Cálculos y series implementados con Recharts y fórmulas documentadas. Sin datos institucionales cargados. |
-| 13 | Reporte Excel de cuatro hojas | ⚠️ | `Dashboard`, `Incidencias`, `Resumen`, `Importaciones` generados con ExcelJS y auditados. Falta abrir/validar el XLSX en sala. |
+| 13 | Reporte Excel de dos hojas | ⚠️ | `Incidencias` y `Resumen` generados con ExcelJS y auditados. Falta abrir/validar el XLSX en sala. |
 | 14 | Google Drive sin simulación | ✅ | `/api/drive/status` reporta `enabled: false`; `/api/drive/upload` responde 503. Descarga local siempre disponible. |
 | 15 | Plantillas de entorno | ✅ | `backend/.env` existente y no sobrescrito; `DATABASE_URL` configurada con valor oculto; plantillas `.env.example` sin secretos. |
 | 16 | Documentación extensa | ✅ | README, instalación, guía de uso, API, seguridad, despliegue, informe de pruebas, guía de demo de 5 minutos, roadmap y este estado, actualizados con el perfil TI, paginación, selección, drawers y resultados finales. |
