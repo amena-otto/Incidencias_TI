@@ -31,7 +31,7 @@ El roadmap se reorganiza para reflejar el estado real de la versión candidata. 
 16. ⛔ Crear administrador con credenciales inyectadas; verificar `/api/health` en entorno destino.
 17. ⛔ Ejecutar flujo completo con datos sintéticos: importar → revisar → confirmar → listar → gestionar → descargar Excel.
 18. ⛔ Completar validación en sala/UAT con personal institucional.
-19. ⛔ Autorizar push/PR/merge y ejecutar CI en GitHub Actions.
+19. ✅ Push y PR #6 autorizados y CI ejecutado en GitHub Actions; merge a `main` sigue pendiente de autorización.
 20. ⛔ Decidir formalmente mantener Drive deshabilitado o habilitarlo con OAuth y credenciales aprobadas.
 
 ## Fase 4 · Mejoras posteriores (fuera de esta candidata)

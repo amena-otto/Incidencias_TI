@@ -23,7 +23,7 @@ git checkout main
 git pull --ff-only   # sólo si el responsable autoriza actualizar la rama
 ```
 
-La rama de trabajo local es `feat/v4.1-clasificacion` (HEAD `d9fabe0`, base V4.1.0 `04930ce`); aún no está publicada. Los respaldos locales son `backup/v4.0` (`f80aadf`) y `backup/v4.1-base` (`04930ce`). No se ha hecho push ni merge desde esta sesión.
+La rama de trabajo es `feat/v4.1-clasificacion` (base V4.1.0 `04930ce`), publicada en `origin` y asociada al PR #6. Los respaldos locales son `backup/v4.0` (`f80aadf`) y `backup/v4.1-base` (`04930ce`). No se ha hecho merge a `main`.
 
 ## 3. Variables de entorno del backend
 

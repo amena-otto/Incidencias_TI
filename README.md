@@ -2,7 +2,7 @@
 
 Registro, revisión y análisis de incidencias institucionales originadas en conversaciones de WhatsApp. La clasificación es **heurística, basada en palabras clave configurables y plantillas, y explicable** (motor V4.1.0): no se usa IA de pago ni se envían conversaciones a servicios externos.
 
-> **Estado:** versión candidata con el clasificador V4.1.0 en desarrollo sobre la rama `feat/v4.1-clasificacion` (base `04930ce`; respaldos `backup/v4.0` y `backup/v4.1-base`). Los cambios actuales están **sin confirmar**: no se hizo commit de ellos, push, PR, merge ni despliegue. La migración `0003` del clasificador V4 sigue **generada pero no aplicada** y se usa el diccionario semilla en memoria. **No se declara lanzamiento final** hasta completar UAT, validar el XLSX en sala y decidir formalmente sobre OAuth/Google Drive. Esta revisión no aplicó migraciones ni hizo escrituras en Neon. Drive sigue deshabilitado.
+> **Estado:** versión candidata con el clasificador V4.1.0 en desarrollo sobre la rama `feat/v4.1-clasificacion` (base `04930ce`; respaldos `backup/v4.0` y `backup/v4.1-base`), publicada en el PR #6. La corrección de CI está confirmada en esa rama; **no se hizo merge a `main` ni despliegue**. La migración `0003` del clasificador V4 sigue **generada pero no aplicada** y se usa el diccionario semilla en memoria. **No se declara lanzamiento final** hasta completar UAT, validar el XLSX en sala y decidir formalmente sobre OAuth/Google Drive. Esta revisión no aplicó migraciones ni hizo escrituras en Neon. Drive sigue deshabilitado.
 
 ## Capacidades
 
@@ -52,7 +52,7 @@ Incidencias_TI/
 
 ## Requisitos
 
-- Node.js 20 o superior (se validó localmente con Node v24.20.0 y npm 12.2.0).
+- Node.js **24.20.0** (fijado en `.nvmrc` y en `.github/workflows/ci.yml` para backend y frontend; validado con npm 12.2.0). El frontend declara `engines.node >= 24.15.0` porque las versiones instaladas de Vitest 5.1.2, jsdom 31.0.1 y undici 8.13.1 no son compatibles con Node 20; Node 24.15+ las satisface.
 - Neon PostgreSQL con una cadena `DATABASE_URL` válida.
 - No se requieren credenciales de Google para operar: Drive está deshabilitado.
 
@@ -133,6 +133,6 @@ Resultados ejecutados el **2026-12-01** sobre el árbol de trabajo: backend type
 
 - Migraciones `0000`, `0001` y `0002` aplicadas en Neon y seed ejecutado; el administrador fue creado por el operador. `0003_material_swordsman.sql` (tablas del clasificador V4) está generada, es aditiva y **no se aplicó** ni se hicieron nuevas escrituras en esta corrección.
 - No se usan datos reales en pruebas: los fixtures son sintéticos.
-- No se realizó push, PR, merge ni despliegue; la rama de trabajo es `feat/v4.1-clasificacion` (HEAD `d9fabe0`) y los respaldos locales son `backup/v4.0` (`f80aadf`) y `backup/v4.1-base` (`04930ce`). Los cambios actuales siguen sin confirmar.
+- La rama `feat/v4.1-clasificacion` está publicada y asociada al PR #6; la corrección de CI se confirmó en esa rama. **No se hizo merge a `main` ni despliegue.** Los respaldos locales son `backup/v4.0` (`f80aadf`) y `backup/v4.1-base` (`04930ce`).
 - No se incluyen en commits `noviembre.txt`, archivos `.env`, credenciales ni informes con datos institucionales.
 - La descarga local de Excel siempre está disponible; `/api/drive/upload` responde `503` hasta que se habilite de forma explícita.

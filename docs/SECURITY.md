@@ -106,7 +106,7 @@ Cada ruta sensible usa `requirePermission(...)` en el backend. La interfaz filtr
 - Frontend: React 18, Vite 8, Vitest 5 y jsdom 31.
 - Overrides: `uuid@^11.1.1` y `esbuild@^0.25.12`.
 - `npm audit --audit-level=high` pasa con 0 vulnerabilidades en backend y frontend.
-- `.github/workflows/ci.yml` ejecuta `npm ci`, `typecheck`, `test`, `build` y `audit` en cada paquete con Node 20.
+- `.github/workflows/ci.yml` ejecuta `npm ci`, `typecheck`, `test`, `build` y `audit --audit-level=high` en cada paquete con Node 24.20.0, fijado también en `.nvmrc`.
 
 ## 11. Riesgos abiertos y decisiones pendientes
 

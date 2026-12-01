@@ -2,13 +2,13 @@
 
 **Fecha:** 2026-12-01
 
-**Rama:** `feat/v4.1-clasificacion` (HEAD `d9fabe0`, base V4.1.0 `04930ce`, árbol de trabajo sin commitear)
+**Rama:** `feat/v4.1-clasificacion` (base V4.1.0 `04930ce`; PR #6)
 
 **Sistema:** Windows (win32), Node v24.20.0, npm 12.2.0
 
-**CI prevista:** Node 20 en GitHub Actions
+**CI:** Node 24.20.0 en backend y frontend (`.nvmrc` y `.github/workflows/ci.yml`)
 
-**Estado global:** verificación ejecutada el 2026-12-01 sobre el árbol de trabajo: backend 69/69, frontend 28/28, typecheck y builds correctos. La comparación de sólo lectura contra el Excel institucional se ejecutó el 2026-11-30 y se resume en el [CHANGELOG](../CHANGELOG.md); las cifras de evaluaciones sintéticas y la integración de autenticación son registros históricos, no reejecutados en esta sesión. La migración `0003` está generada pero **no aplicada**, por lo que V4 usa el diccionario semilla en memoria y no se hicieron escrituras nuevas en Neon. **No apto para declarar lanzamiento final** hasta completar UAT, validar el XLSX en sala, decidir sobre Drive/OAuth y autorizar push/PR/despliegue.
+**Estado global:** verificación ejecutada el 2026-12-01: backend 69/69, frontend 28/28, typecheck, builds y auditorías `high` correctos. El primer CI del PR #6 falló en los dos jobs de frontend porque usaba Node 20 y `undici@8.13.1` (vía `jsdom@31.0.1`) requiere Node >=22.19; se fijó Node 24.20.0 en el workflow y en `.nvmrc`, sin tocar código del clasificador ni desactivar pruebas. La comparación de sólo lectura contra el Excel institucional se ejecutó el 2026-11-30 y se resume en el [CHANGELOG](../CHANGELOG.md); las cifras de evaluaciones sintéticas y la integración de autenticación son registros históricos, no reejecutados en esta sesión. La migración `0003` está generada pero **no aplicada**, por lo que V4 usa el diccionario semilla en memoria y no se hicieron escrituras nuevas en Neon. **No apto para merge a `main` ni despliegue** hasta completar UAT, validar el XLSX en sala y decidir sobre Drive/OAuth.
 
 ## 1. Resumen ejecutivo
 
@@ -27,7 +27,7 @@
 | Integración de autenticación con Neon | ✅ 19/19 comprobaciones previas: login, cookie, `/me`, RBAC y logout; no se repitió para evitar nuevas escrituras en Neon |
 | Favicon institucional | ✅ `/favicon.svg` y `/favicon.ico` responden HTTP 200 en Vite |
 | Migraciones SQL | ✅ `0000`–`0003` generadas y revisadas; sin `DROP`, `TRUNCATE` ni `DELETE FROM`; `0003` NO aplicada |
-| CI GitHub Actions | 📄 workflow creado; no ejecutado porque no hubo push |
+| CI GitHub Actions | ⚙️ Ejecutado en PR #6: backend ✅, frontend ❌ con Node 20 por `undici@8.13.1`; corrección a Node 24.20.0 enviada |
 | Integración real con Neon | ✅ `0000`, `0001` y `0002` aplicadas; seed ejecutado y verificado en Neon |
 | `/api/health` en Neon | ✅ `ok: true`, `database.connected: true`, latencia real, `America/Lima` |
 | Arranque backend y frontend | ✅ API y Vite respondieron correctamente |
@@ -237,7 +237,7 @@ Compatibilidad revisada: todas las columnas nuevas son anulables o tienen valor 
 | Preview → commit → listado → Excel con datos reales | Depende de Neon y de autorización de datos | Sí |
 | Descarga Excel abierta en Excel/LibreOffice | No se ejecutó validación visual en sala | Sí |
 | OAuth/Drive | Integración deshabilitada en esta versión | Sólo si se decide habilitar |
-| CI en GitHub Actions | No se hizo push del workflow | Recomendado antes de merge |
+| CI en GitHub Actions | PR #6 abierto; corrección de Node 24.20.0 enviada | Verificar checks finales antes de merge |
 | E2E con navegador real (Playwright/Cypress) | No implementado en esta fase | Recomendado, no bloqueante para candidato |
 | UAT con personal institucional | Sin acceso a sala/validadores | Sí |
 
