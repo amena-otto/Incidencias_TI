@@ -2,13 +2,49 @@
 
 Esquema usado: **versión · fecha · commit · añadidos · corregidos · cambios importantes · limitaciones conocidas · resultado de pruebas**.
 
-Las versiones se ordenan de más reciente a más antigua. Un estado «en desarrollo» no implica lanzamiento, push, PR ni despliegue.
+Las versiones se ordenan de más reciente a más antigua. Un estado «en desarrollo» no implica merge a `main` ni despliegue.
 
 ---
 
-## [V4.1.0] — 2026-12-01 — commit base `04930ce`; trabajo local sin confirmar
+## [CI · Node 24] — 2026-12-01 — commit `fcd135a`
 
-**Rama:** `feat/v4.1-clasificacion` (creada desde `d9fabe0`, con todo el trabajo sin confirmar trasladado sin pérdida).
+**Rama:** `feat/v4.1-clasificacion` (PR #6).
+
+### Añadidos
+
+- `.nvmrc` con Node `24.20.0` para reproducir localmente el entorno de CI.
+- `engines.node >= 24.15.0` en `frontend/package.json` y su `package-lock.json`, para declarar el requisito real de las dependencias instaladas.
+
+### Corregidos
+
+- Los dos jobs de frontend del PR #6 fallaban al iniciar los workers de Vitest con Node 20: `undici@8.13.1` (dependencia de `jsdom@31.0.1`) exige Node >=22.19 y no está soportado por Node 20.
+- `.github/workflows/ci.yml` usa ahora Node `24.20.0` en backend y frontend, la misma versión mayor y exacta en ambos jobs.
+
+### Modificaciones importantes
+
+- No se modificó código funcional del clasificador ni se desactivaron pruebas ni auditorías.
+- Se actualizaron `README.md`, `docs/TEST-REPORT.md`, `docs/DEPLOYMENT.md`, `docs/INSTALLATION.md`, `docs/SECURITY.md`, `docs/RELEASE-STATUS.md` y `docs/ROADMAP.md` para reflejar Node 24 y el estado real del PR #6.
+
+### Limitaciones conocidas
+
+- No se hizo merge a `main` ni despliegue; la verificación final de los cuatro checks debe confirmarse en el PR #6.
+- La migración `0003` sigue sin aplicarse y no se hicieron escrituras en Neon.
+
+### Resultado de pruebas (ejecutadas el 2026-12-01 con Node v24.20.0 / npm 12.2.0)
+
+| Comando | Backend | Frontend |
+| --- | --- | --- |
+| `npm ci` | ✅ 309 paquetes, 0 vulnerabilidades | ✅ 127 paquetes, 0 vulnerabilidades |
+| `npm run typecheck` | ✅ sin errores | ✅ sin errores |
+| `npm test` | ✅ 69/69 | ✅ 28/28 |
+| `npm run build` | ✅ correcto | ✅ correcto |
+| `npm audit --audit-level=high` | ✅ 0 vulnerabilidades | ✅ 0 vulnerabilidades |
+
+---
+
+## [V4.1.0] — 2026-12-01 — commit base `04930ce`; trabajo confirmado en `feat/v4.1-clasificacion`
+
+**Rama:** `feat/v4.1-clasificacion` (creada desde `d9fabe0`, con todo el trabajo sin confirmar trasladado sin pérdida y posteriormente confirmado como `cd4b6e3`).
 **Commit de referencia:** `04930ce` contiene las constantes `V4.1.0`, `V4.1.0-seed` y `V4.1.0-plantillas`; se conserva como `backup/v4.1-base`.
 
 ### Añadidos
@@ -40,7 +76,7 @@ Las versiones se ordenan de más reciente a más antigua. Un estado «en desarro
 
 ### Limitaciones conocidas
 
-- Los cambios de esta entrada están **sin confirmar**; no se hizo commit, push, PR, merge ni despliegue.
+- Los cambios de esta entrada se confirmaron como `cd4b6e3` en `feat/v4.1-clasificacion` y se publicaron en el PR #6; no se hizo merge a `main` ni despliegue.
 - La migración `0003_material_swordsman.sql` sigue generada pero **no aplicada**; no se ejecutaron migraciones ni escrituras en Neon.
 - La comparación con el Excel institucional es de sólo lectura: sus datos y el archivo de origen no se versionan.
 - Hay filas del Excel que provienen de audio/multimedia y no tienen texto original en el TXT; no se reconstruyen ni se copian anotaciones manuales como mensajes originales.
