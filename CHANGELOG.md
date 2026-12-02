@@ -6,6 +6,39 @@ Las versiones se ordenan de más reciente a más antigua. Un estado «en desarro
 
 ---
 
+## [Fase 4 · interfaz de estudiantes y filtros de trazabilidad] — 2026-12-02 — en desarrollo
+
+**Rama:** `feat/smartdesk-2.0-fase4`. Requiere las migraciones de Fase 2 y las rutas de Fase 3.
+
+### Añadidos
+
+- Vista **Estudiantes** en el menú (permiso `students:read`): listado con búsqueda, filtro por estado, paginación y detalle.
+- Alta y edición de estudiantes desde la interfaz; el botón de alta y los cambios sólo aparecen con `students:write`.
+- Filtros de incidencias por **solicitante**, **origen** y **estudiante**.
+- Badges de tipo de solicitante y origen en el listado y en el detalle de incidencia.
+- Panel de **estudiantes vinculados** en el detalle, con vínculo y desvínculo para `incidents:write`.
+- `/api/incidents/filters` incluye los estudiantes activos para alimentar el filtro.
+
+### Invariantes respetadas
+
+- La tabla de incidencias mantiene sus seis columnas; los nuevos datos se muestran como badges dentro de las celdas existentes.
+- Sin cambios en el clasificador, sus reglas, diccionarios, contratos de resultado ni asociación de remitentes.
+- No se aplicaron migraciones ni se escribió en Neon.
+
+### Resultado de pruebas
+
+- `typecheck` y `build` correctos en frontend y backend.
+- Frontend: **35/35** pruebas (3 nuevas de estudiantes).
+- Backend: **96/96** pruebas.
+- `eval:v4` sin cambios: V4 P/R/F1 0.9286 · Asociación V4 1 · V3 0.6 · Fidelidad/origen 0.6667.
+
+### Limitaciones conocidas
+
+- Las pantallas requieren la migración `0005` aplicada en el entorno.
+- No incluye importación masiva de estudiantes ni edición de hitos de atención.
+
+---
+
 ## [Fase 3 · estudiantes y trazabilidad en la API] — 2026-12-02 — en desarrollo
 
 **Rama:** `feat/smartdesk-2.0-fase3`. Requiere la migración `0005` para operar contra una base real.

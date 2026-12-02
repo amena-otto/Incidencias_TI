@@ -374,6 +374,8 @@ Filtros admitidos: `page`, `limit` (`5`, `10` o `20`; por defecto `10`), `sortBy
 
 `requesterKind` acepta `docente`, `estudiante`, `otra_area`, `ti` o `desconocido`; `origin` acepta `importacion`, `manual` o `api`. Cada elemento del listado incluye `requesterKind` y `origin`.
 
+`GET /api/incidents/filters` entrega categorías, docentes, responsables y estudiantes activos, además de estados, tipos, `requesterKinds` y `origins` para construir la barra de filtros.
+
 `meta` incluye `page`, `limit`, `total` y `totalPages`.
 
 ### Detalle

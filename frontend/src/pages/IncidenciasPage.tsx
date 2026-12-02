@@ -4,8 +4,8 @@ import { useAuth } from "../auth/AuthContext";
 import { api, errorMessage, query } from "../lib/api";
 import { formatDate, formatDateTime } from "../lib/format";
 import {
-  ALLOWED_TRANSITIONS, REQUEST_TYPE_LABELS, STATUS_LABELS,
-  type ContextOrigin, type FilterOptions, type IncidentDetail, type IncidentListItem, type Status,
+  ALLOWED_TRANSITIONS, INCIDENT_ORIGIN_LABELS, REQUESTER_KIND_LABELS, REQUEST_TYPE_LABELS, STATUS_LABELS,
+  type ContextOrigin, type FilterOptions, type IncidentDetail, type IncidentListItem, type RequesterKind, type Status,
 } from "../lib/types";
 import {
   Badge, Button, EmptyState, ErrorBanner, Field, Input, Loading, NoPermission, Pagination,
@@ -29,6 +29,9 @@ export function IncidenciasPage() {
   const [categoryId, setCategoryId] = useState("");
   const [teacherId, setTeacherId] = useState("");
   const [assignedTo, setAssignedTo] = useState("");
+  const [requesterKind, setRequesterKind] = useState("");
+  const [origin, setOrigin] = useState("");
+  const [studentId, setStudentId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [detail, setDetail] = useState<IncidentDetail | null>(null);
@@ -41,6 +44,7 @@ export function IncidenciasPage() {
     try {
       const { data, meta } = await api.get<IncidentListItem[]>(`/incidents${query({
         page, limit, search, from, to, status, requestType, categoryId, teacherId, assignedTo,
+        requesterKind, origin, studentId,
       })}`);
       setItems(data);
       setTotal(Number(meta?.total ?? data.length));
@@ -50,7 +54,7 @@ export function IncidenciasPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, search, from, to, status, requestType, categoryId, teacherId, assignedTo]);
+  }, [page, limit, search, from, to, status, requestType, categoryId, teacherId, assignedTo, requesterKind, origin, studentId]);
 
   useEffect(() => {
     if (!can("incidents:read")) return;
@@ -79,7 +83,8 @@ export function IncidenciasPage() {
 
   function resetFilters() {
     setSearch(""); setFrom(""); setTo(""); setStatus(""); setRequestType("");
-    setCategoryId(""); setTeacherId(""); setAssignedTo(""); setPage(1);
+    setCategoryId(""); setTeacherId(""); setAssignedTo("");
+    setRequesterKind(""); setOrigin(""); setStudentId(""); setPage(1);
   }
 
   /** Edición inline: se guarda en el backend y se recarga para conservar los joins. */
@@ -134,6 +139,26 @@ export function IncidenciasPage() {
               {(filtersMeta?.responsibles ?? []).map((value) => <option key={value.id} value={value.id}>{value.fullName}</option>)}
             </Select>
           </Field>
+          <Field label="Solicitante">
+            <Select value={requesterKind} onChange={(event) => { setRequesterKind(event.target.value); setPage(1); }}>
+              <option value="">Todos</option>
+              {(filtersMeta?.requesterKinds ?? []).map((value) =>
+                <option key={value} value={value}>{REQUESTER_KIND_LABELS[value as RequesterKind] ?? value}</option>)}
+            </Select>
+          </Field>
+          <Field label="Origen">
+            <Select value={origin} onChange={(event) => { setOrigin(event.target.value); setPage(1); }}>
+              <option value="">Todos</option>
+              {(filtersMeta?.origins ?? []).map((value) =>
+                <option key={value} value={value}>{INCIDENT_ORIGIN_LABELS[value] ?? value}</option>)}
+            </Select>
+          </Field>
+          <Field label="Estudiante">
+            <Select value={studentId} onChange={(event) => { setStudentId(event.target.value); setPage(1); }}>
+              <option value="">Todos</option>
+              {(filtersMeta?.students ?? []).map((value) => <option key={value.id} value={value.id}>{value.fullName}</option>)}
+            </Select>
+          </Field>
         </div>
         <div className="panel-actions">
           <Button onClick={() => void load()}><RefreshCw size={15} /> Actualizar</Button>
@@ -178,6 +203,8 @@ export function IncidenciasPage() {
                         <div className="clamp-cell" title={item.originalMessage}>{item.originalMessage}</div>
                         <div className="badge-row compact-badges">
                           <StatusBadge status={item.status} />
+                          {item.requesterKind && <Badge tone="info">{REQUESTER_KIND_LABELS[item.requesterKind]}</Badge>}
+                          <Badge tone="neutral">{INCIDENT_ORIGIN_LABELS[item.origin]}</Badge>
                           {item.possibleDuplicate && <Badge tone="warning">Duplicado posible</Badge>}
                         </div>
                       </td>
@@ -221,6 +248,7 @@ export function IncidenciasPage() {
         <IncidentDrawer
           detail={detail}
           responsibles={filtersMeta?.responsibles ?? []}
+          studentOptions={filtersMeta?.students ?? []}
           canWrite={can("incidents:write")}
           onClose={() => setDetail(null)}
           onSaved={(message, updated) => {
@@ -280,9 +308,10 @@ function InlineContextEditor({ id, value, origin, onSave }: {
   );
 }
 
-function IncidentDrawer({ detail, responsibles, canWrite, onClose, onSaved }: {
+function IncidentDrawer({ detail, responsibles, studentOptions, canWrite, onClose, onSaved }: {
   detail: IncidentDetail;
   responsibles: Array<{ id: string; fullName: string }>;
+  studentOptions: Array<{ id: string; fullName: string }>;
   canWrite: boolean;
   onClose: () => void;
   onSaved: (message: string, updated?: IncidentDetail) => void;
@@ -292,10 +321,13 @@ function IncidentDrawer({ detail, responsibles, canWrite, onClose, onSaved }: {
   const [solution, setSolution] = useState(detail.solution ?? "");
   const [responseText, setResponseText] = useState("");
   const [responseType, setResponseType] = useState<"respuesta" | "seguimiento" | "confirmacion">("respuesta");
+  const [linkStudentId, setLinkStudentId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const transitions = ALLOWED_TRANSITIONS[detail.status as Status] ?? [];
+  const availableStudents = studentOptions.filter((option) =>
+    !detail.students.some((linked) => linked.id === option.id));
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -338,6 +370,36 @@ function IncidentDrawer({ detail, responsibles, canWrite, onClose, onSaved }: {
     }
   }
 
+  async function linkStudent() {
+    if (!linkStudentId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/incidents/${detail.id}/students`, { studentId: linkStudentId });
+      const refreshed = await api.get<IncidentDetail>(`/incidents/${detail.id}`);
+      setLinkStudentId("");
+      onSaved("Estudiante vinculado.", refreshed.data);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlinkStudent(studentId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.del(`/incidents/${detail.id}/students/${studentId}`);
+      const refreshed = await api.get<IncidentDetail>(`/incidents/${detail.id}`);
+      onSaved("Estudiante desvinculado.", refreshed.data);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <aside className="drawer" aria-label="Detalle de incidencia">
@@ -359,6 +421,8 @@ function IncidentDrawer({ detail, responsibles, canWrite, onClose, onSaved }: {
               <StatusBadge status={detail.status} />
               <Badge>{REQUEST_TYPE_LABELS[detail.requestType] ?? detail.requestType}</Badge>
               <Badge tone="info">Confianza: {detail.confidenceLevel ?? "no registrada"}</Badge>
+              {detail.requesterKind && <Badge tone="info">{REQUESTER_KIND_LABELS[detail.requesterKind]}</Badge>}
+              <Badge tone="neutral">Origen: {INCIDENT_ORIGIN_LABELS[detail.origin]}</Badge>
             </div>
           </Panel>
 
@@ -379,6 +443,38 @@ function IncidentDrawer({ detail, responsibles, canWrite, onClose, onSaved }: {
                 <small className="muted">{response.responseTime}</small>
               </div>
             ))}
+          </Panel>
+
+          <Panel title="Estudiantes vinculados" subtitle="Vínculos de trazabilidad; no modifican la clasificación de la incidencia.">
+            {detail.students.length === 0 ? <p className="muted">Sin estudiantes vinculados.</p> : (
+              <div className="form-stack">
+                {detail.students.map((student) => (
+                  <div key={student.id} className="timeline-item">
+                    <div className="badge-row">
+                      <Badge tone={student.isRequester ? "info" : "neutral"}>{student.isRequester ? "Solicitante" : "Vinculado"}</Badge>
+                      <small className="muted">{formatDate(student.linkedAt)}</small>
+                    </div>
+                    <strong>{student.fullName}</strong>
+                    <span>{student.code ?? student.email ?? "sin código"}</span>
+                    {canWrite && (
+                      <Button variant="ghost" disabled={busy} onClick={() => void unlinkStudent(student.id)}>Desvincular</Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {canWrite && (
+              <div className="form-stack separated">
+                <Field label="Vincular estudiante">
+                  <Select value={linkStudentId} onChange={(event) => setLinkStudentId(event.target.value)}>
+                    <option value="">Selecciona un estudiante</option>
+                    {availableStudents.map((student) => <option key={student.id} value={student.id}>{student.fullName}</option>)}
+                  </Select>
+                </Field>
+                <Button variant="secondary" disabled={busy || !linkStudentId} onClick={() => void linkStudent()}>Vincular</Button>
+                {availableStudents.length === 0 && <small className="muted">Todos los estudiantes activos ya están vinculados.</small>}
+              </div>
+            )}
           </Panel>
 
           <Panel title="Historial de cambios">
