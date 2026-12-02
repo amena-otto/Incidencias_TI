@@ -4,7 +4,7 @@ import {
 } from "react";
 import {
   Cpu, Database, FileBarChart2, GraduationCap, Inbox, LayoutDashboard, LogOut, Menu,
-  Settings, ShieldCheck, Tags, Upload, Users, type LucideIcon,
+  Settings, ShieldCheck, Tags, Upload, UserRound, Users, type LucideIcon,
 } from "lucide-react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
@@ -18,13 +18,14 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage").then((m) => ({ 
 const ImportWizardPage = lazy(() => import("./pages/ImportWizardPage").then((m) => ({ default: m.ImportWizardPage })));
 const IncidenciasPage = lazy(() => import("./pages/IncidenciasPage").then((m) => ({ default: m.IncidenciasPage })));
 const DocentesPage = lazy(() => import("./pages/DocentesPage").then((m) => ({ default: m.DocentesPage })));
+const EstudiantesPage = lazy(() => import("./pages/EstudiantesPage").then((m) => ({ default: m.EstudiantesPage })));
 const CategoriasPage = lazy(() => import("./pages/CategoriasPage").then((m) => ({ default: m.CategoriasPage })));
 const ReportesPage = lazy(() => import("./pages/ReportesPage").then((m) => ({ default: m.ReportesPage })));
 const UsuariosPage = lazy(() => import("./pages/UsuariosPage").then((m) => ({ default: m.UsuariosPage })));
 const ConfiguracionPage = lazy(() => import("./pages/ConfiguracionPage").then((m) => ({ default: m.ConfiguracionPage })));
 const ClasificadorPage = lazy(() => import("./pages/ClasificadorPage").then((m) => ({ default: m.ClasificadorPage })));
 
-type PageId = "dashboard" | "import" | "incidents" | "teachers" | "categories" | "reports" | "users" | "config" | "classifier";
+type PageId = "dashboard" | "import" | "incidents" | "teachers" | "students" | "categories" | "reports" | "users" | "config" | "classifier";
 
 type NavItem = {
   id: PageId;
@@ -39,6 +40,7 @@ const NAV: NavItem[] = [
   { id: "import", label: "Importar chat", icon: Upload, permission: "import", component: ImportWizardPage },
   { id: "incidents", label: "Incidencias", icon: Inbox, permission: "incidents:read", component: IncidenciasPage },
   { id: "teachers", label: "Docentes", icon: GraduationCap, component: DocentesPage },
+  { id: "students", label: "Estudiantes", icon: UserRound, permission: "students:read", component: EstudiantesPage },
   { id: "categories", label: "Categorías", icon: Tags, component: CategoriasPage },
   { id: "reports", label: "Reportes", icon: FileBarChart2, permission: "reports:read", component: ReportesPage },
   { id: "users", label: "Usuarios", icon: Users, permission: "users:write", component: UsuariosPage },
@@ -51,6 +53,7 @@ const TITLES: Record<PageId, { title: string; subtitle: string }> = {
   import: { title: "Importar conversación", subtitle: "Revisión humana antes de guardar" },
   incidents: { title: "Incidencias", subtitle: "Registros persistidos y gestionables" },
   teachers: { title: "Docentes", subtitle: "Catálogo institucional y alias" },
+  students: { title: "Estudiantes", subtitle: "Catálogo para vínculos y trazabilidad" },
   categories: { title: "Categorías", subtitle: "Catálogo único del clasificador" },
   reports: { title: "Reportes", subtitle: "Exportación institucional en Excel" },
   users: { title: "Usuarios", subtitle: "Acceso nominal y RBAC" },

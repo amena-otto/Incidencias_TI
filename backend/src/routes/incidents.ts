@@ -124,15 +124,17 @@ r.get("/", requirePermission("incidents:read"), asyncHandler(async (req, res) =>
 }));
 
 r.get("/filters", requirePermission("incidents:read"), asyncHandler(async (_req, res) => {
-  const [categoryRows, teacherRows, profileRows] = await Promise.all([
+  const [categoryRows, teacherRows, profileRows, studentRows] = await Promise.all([
     db.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.active, true)).orderBy(asc(categories.name)),
     db.select({ id: teachers.id, fullName: teachers.fullName }).from(teachers).where(eq(teachers.active, true)).orderBy(asc(teachers.fullName)),
     db.select({ id: profiles.id, fullName: profiles.fullName }).from(profiles).where(eq(profiles.active, true)).orderBy(asc(profiles.fullName)),
+    db.select({ id: students.id, fullName: students.fullName }).from(students).where(eq(students.active, true)).orderBy(asc(students.fullName)),
   ]);
   return ok(res, {
     categories: categoryRows,
     teachers: teacherRows,
     responsibles: profileRows,
+    students: studentRows,
     statuses: ["pendiente", "en_atencion", "resuelto", "cerrado", "descartado"],
     requestTypes: ["ti", "asistencia", "operaciones", "infraestructura", "seguridad", "otros"],
     requesterKinds: [...REQUESTER_KINDS],

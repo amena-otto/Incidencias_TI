@@ -47,6 +47,7 @@ function makeCandidate(index: number, patch: Partial<PreviewCandidate> = {}): Pr
     date: "2026-11-26",
     time: `10:${String(index % 60).padStart(2, "0")}`,
     requesterName: "Remitente Original",
+    requesterKind: "docente",
     originalMessage: `No tengo conexión a Internet ${index}`,
     categoryLabel: category.name,
     contextualization: "",

@@ -63,6 +63,35 @@ export type TeacherImportRow = {
   selected: boolean;
 };
 
+export type Student = {
+  id: string;
+  fullName: string;
+  normalizedName: string;
+  email: string | null;
+  code: string | null;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Metadatos de trazabilidad; no forman parte del contrato del clasificador. */
+export type RequesterKind = "docente" | "estudiante" | "otra_area" | "ti" | "desconocido";
+export type IncidentOrigin = "importacion" | "manual" | "api";
+
+export const REQUESTER_KIND_LABELS: Record<RequesterKind, string> = {
+  docente: "Docente",
+  estudiante: "Estudiante",
+  otra_area: "Otra área",
+  ti: "TI",
+  desconocido: "Sin identificar",
+};
+
+export const INCIDENT_ORIGIN_LABELS: Record<IncidentOrigin, string> = {
+  importacion: "Importación",
+  manual: "Manual",
+  api: "API",
+};
+
 export type InclusionStatus =
   | "ti_detectada"
   | "atencion_ti"
@@ -116,6 +145,8 @@ export type PreviewCandidate = {
   time: string;
   /** Remitente original: se conserva para trazabilidad, no se muestra como columna editable. */
   requesterName: string;
+  /** Tipo de solicitante derivado del rol del clasificador; sólo trazabilidad. */
+  requesterKind: RequesterKind;
   originalMessage: string;
   /** Fragmentos originales agrupados por el motor V4. */
   fragments?: Array<{ id: string; position: number; date: string; time: string; sender: string; text: string }>;
@@ -246,6 +277,8 @@ export type IncidentListItem = {
   status: string;
   contextualization: string | null;
   contextOrigin: ContextOrigin | null;
+  requesterKind: RequesterKind | null;
+  origin: IncidentOrigin;
   confidenceLevel: string | null;
   possibleDuplicate: string | null;
   teacherId: string | null;
@@ -264,14 +297,18 @@ export type IncidentDetail = IncidentListItem & {
   messages: Array<{ id: string; senderName: string; messageText: string; messageTime: string; type: string; isStaff: boolean }>;
   responses: Array<{ id: string; responderName: string; responseText: string; responseTime: string; associationConfidence: string; isUncertain: boolean }>;
   history: Array<{ id: string; action: string; previousValue: unknown; newValue: unknown; notes: string | null; createdAt: string; actor: string | null }>;
+  students: Array<{ id: string; fullName: string; code: string | null; email: string | null; isRequester: boolean; linkedAt: string }>;
 };
 
 export type FilterOptions = {
   categories: Array<{ id: string; name: string }>;
   teachers: Array<{ id: string; fullName: string }>;
   responsibles: Array<{ id: string; fullName: string }>;
+  students: Array<{ id: string; fullName: string }>;
   statuses: string[];
   requestTypes: string[];
+  requesterKinds: RequesterKind[];
+  origins: IncidentOrigin[];
 };
 
 export type Status = "pendiente" | "en_atencion" | "resuelto" | "cerrado" | "descartado";
