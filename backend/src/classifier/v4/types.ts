@@ -35,7 +35,7 @@ export type DictionarySnapshot = {
 };
 
 /** Origen del texto guardado como contextualización. Nunca se infiere resolución de una plantilla. */
-export type ContextOrigin = "SOLUCION_REAL" | "PLANTILLA_GENERICA" | "REVISION_MANUAL";
+export type ContextOrigin = "SOLUCION_REAL" | "CONTEXTO_REAL" | "PLANTILLA_GENERICA" | "REVISION_MANUAL";
 
 export type ContextTemplate = {
   key: string;
@@ -105,7 +105,8 @@ export type ScopeStatus =
   | "atencion_ti"
   | "requiere_revision"
   | "fuera_alcance"
-  | "no_pertinente";
+  | "no_pertinente"
+  | "pendiente_identificacion";
 
 export type ScopeConfig = {
   profile: string;
@@ -161,6 +162,7 @@ export type ConversationAnalysis = {
   requestLocation: MessageLink | null;
   displacement: MessageLink | null;
   technicalAction: MessageLink | null;
+  contextualResponse: MessageLink | null;
   followUp: MessageLink | null;
   attendance: MessageLink | null;
   solution: MessageLink | null;

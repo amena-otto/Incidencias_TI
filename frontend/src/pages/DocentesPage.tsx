@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Download, FileSpreadsheet, FileText, Search, Upload } from "lucide-react";
 import { api, downloadUrl, query } from "../lib/api";
-import type { Teacher, TeacherImportRow, TeacherSuggestion } from "../lib/types";
+import type { Teacher, TeacherImportRow, TeacherPhone, TeacherSuggestion } from "../lib/types";
 import {
   Badge, Button, EmptyState, ErrorBanner, Field, Input, Loading, Pagination, Panel,
   SuccessBanner, type PageSize,
@@ -53,6 +53,9 @@ export function DocentesPage() {
   const [teacherDetailId, setTeacherDetailId] = useState<string | null>(null);
   const [matchName, setMatchName] = useState("");
   const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
+  const [teacherPhones, setTeacherPhones] = useState<TeacherPhone[]>([]);
+  const [newPhone, setNewPhone] = useState("");
+  const [phoneEdits, setPhoneEdits] = useState<Record<string, string>>({});
 
   const filteredPreviewRows = useMemo(() => (preview?.rows ?? []).filter((row) =>
     !previewSearch || `${row.fullName} ${row.email} ${row.alias}`.toLocaleLowerCase("es")
@@ -77,6 +80,16 @@ export function DocentesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!teacherDetailId || !can("teachers:write")) {
+      setTeacherPhones([]);
+      return;
+    }
+    api.get<TeacherPhone[]>(`/teachers/${teacherDetailId}/phones`)
+      .then(({ data }) => setTeacherPhones(data))
+      .catch(setError);
+  }, [teacherDetailId, can]);
 
   async function createTeacher(event: FormEvent) {
     event.preventDefault();
@@ -114,6 +127,33 @@ export function DocentesPage() {
       setAliasFor((current) => ({ ...current, [teacher.id]: "" }));
       setNotice("Alias agregado.");
       void load();
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  async function addPhone(teacher: Teacher) {
+    if (!newPhone.trim()) return;
+    try {
+      const { data } = await api.post<TeacherPhone>(`/teachers/${teacher.id}/phones`, { originalNumber: newPhone });
+      setTeacherPhones((current) => [...current, data]);
+      setNewPhone("");
+      setNotice("Teléfono agregado. El número se normalizó a E.164.");
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  async function updatePhone(teacher: Teacher, phone: TeacherPhone, patch: { originalNumber?: string; isPrimary?: boolean; active?: boolean }) {
+    try {
+      const { data } = await api.patch<TeacherPhone>(`/teachers/${teacher.id}/phones/${phone.id}`, patch);
+      setTeacherPhones((current) => current.some((item) => item.id === data.id)
+        ? current.map((item) => item.id === data.id ? data : item)
+        : current.map((item) => item.id === phone.id ? { ...item, active: false, isPrimary: false } : item).concat(data));
+      setPhoneEdits((current) => { const next = { ...current }; delete next[phone.id]; return next; });
+      setNotice(patch.active === false ? "Teléfono desactivado; se conserva como histórico."
+        : patch.originalNumber ? "Teléfono actualizado; el número anterior se conserva como histórico."
+          : "Teléfono principal actualizado.");
     } catch (caught) {
       setError(caught);
     }
@@ -329,6 +369,35 @@ export function DocentesPage() {
               <Button variant="primary" onClick={() => void addAlias(detailTeacher)}>Agregar</Button>
               <Button onClick={() => void toggle(detailTeacher)}>{detailTeacher.active ? "Desactivar" : "Activar"}</Button>
             </div>
+          </div>
+          <div className="drawer-section form-stack">
+            <h3>Teléfonos de WhatsApp</h3>
+            <p className="muted">Los números sólo se muestran a personal administrador. El principal se usa primero; los anteriores permanecen en el historial.</p>
+            {teacherPhones.length === 0 ? <p className="muted">Sin teléfonos registrados.</p> : teacherPhones.map((phone) => (
+              <div className="phone-entry" key={phone.id}>
+                <div className="badge-row">
+                  <Badge tone={phone.active ? "success" : "neutral"}>{phone.active ? "Activo" : "Histórico"}</Badge>
+                  {phone.active && phone.isPrimary && <Badge tone="info">Principal</Badge>}
+                  <small className="muted">Registrado {new Date(phone.createdAt).toLocaleDateString("es-PE")}</small>
+                </div>
+                <div className="button-row">
+                  <Input aria-label={`Número de WhatsApp ${phone.originalNumber}`}
+                    value={phoneEdits[phone.id] ?? phone.originalNumber}
+                    onChange={(event) => setPhoneEdits((current) => ({ ...current, [phone.id]: event.target.value }))}
+                    disabled={!phone.active} />
+                  {phone.active && phoneEdits[phone.id] !== undefined && phoneEdits[phone.id] !== phone.originalNumber && (
+                    <Button onClick={() => void updatePhone(detailTeacher, phone, { originalNumber: phoneEdits[phone.id] })}>Guardar cambio</Button>
+                  )}
+                  {phone.active && !phone.isPrimary && <Button onClick={() => void updatePhone(detailTeacher, phone, { isPrimary: true })}>Marcar principal</Button>}
+                  {phone.active && <Button variant="ghost" onClick={() => void updatePhone(detailTeacher, phone, { active: false })}>Desactivar</Button>}
+                </div>
+                <small className="muted">Normalizado: {phone.normalizedNumber}</small>
+              </div>
+            ))}
+            <Field label="Agregar teléfono" hint="Celular peruano: 987654321, +51 987 654 321 o 51987654321.">
+              <Input value={newPhone} onChange={(event) => setNewPhone(event.target.value)} placeholder="+51 987 654 321" />
+            </Field>
+            <Button variant="primary" onClick={() => void addPhone(detailTeacher)}>Agregar teléfono</Button>
           </div>
         </DetailDrawer>
       )}

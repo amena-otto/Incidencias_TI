@@ -241,12 +241,14 @@ function StatusBadge({ status }: { status: string }) {
 
 const ORIGIN_TAGS: Record<ContextOrigin, string> = {
   SOLUCION_REAL: "REAL",
+  CONTEXTO_REAL: "CONTEXTO",
   PLANTILLA_GENERICA: "GENERADA",
   REVISION_MANUAL: "REVISIÓN",
 };
 
 const ORIGIN_TITLES: Record<ContextOrigin, string> = {
-  SOLUCION_REAL: "Contexto tomado de una acción o solución real de WhatsApp; no siempre acredita resolución.",
+  SOLUCION_REAL: "Respuesta de WhatsApp con solución ejecutada explícita.",
+  CONTEXTO_REAL: "Diagnóstico, indicación o seguimiento de WhatsApp; no acredita resolución.",
   PLANTILLA_GENERICA: "Texto de plantilla; no acredita que el incidente haya sido resuelto.",
   REVISION_MANUAL: "Sin solución real ni plantilla aplicable; requiere revisión humana.",
 };

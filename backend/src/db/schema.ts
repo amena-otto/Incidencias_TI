@@ -1,4 +1,5 @@
 import { pgTable, pgEnum, uuid, varchar, text, timestamp, boolean, index, uniqueIndex, integer, jsonb } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 export const channel = pgEnum("channel", ["whatsapp_txt","texto_pegado","manual"]);
 export const requestType = pgEnum("request_type", ["ti","asistencia","operaciones","infraestructura","seguridad","otros"]);
 export const incidentStatus = pgEnum("incident_status", ["pendiente","en_atencion","resuelto","cerrado","descartado"]);
@@ -50,6 +51,17 @@ export const teacherAliases = pgTable("teacher_aliases", {
  alias:varchar("alias",{length:180}).notNull(), normalizedAlias:varchar("normalized_alias",{length:180}).notNull().unique(),
  createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
 },t=>({teacherIdx:index("teacher_aliases_teacher_idx").on(t.teacherId)}));
+export const teacherPhones = pgTable("teacher_phones", {
+ id:uuid("id").defaultRandom().primaryKey(), teacherId:uuid("teacher_id").notNull().references(()=>teachers.id,{onDelete:"cascade"}),
+ originalNumber:varchar("original_number",{length:40}).notNull(), normalizedNumber:varchar("normalized_number",{length:16}).notNull(),
+ isPrimary:boolean("is_primary").notNull().default(false), active:boolean("active").notNull().default(true),
+ createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull(),
+ updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull()
+},t=>({
+ teacherIdx:index("teacher_phones_teacher_idx").on(t.teacherId),
+ activePhoneUnique:uniqueIndex("teacher_phones_active_number_uq").on(t.normalizedNumber).where(sql`${t.active} = true`),
+ activePrimaryUnique:uniqueIndex("teacher_phones_active_primary_uq").on(t.teacherId).where(sql`${t.active} = true AND ${t.isPrimary} = true`),
+}));
 export const categories = pgTable("categories", {
  id:uuid("id").defaultRandom().primaryKey(), name:varchar("name",{length:120}).notNull().unique(),
  group:requestType("group").notNull().default("otros"), description:text("description"),
@@ -95,6 +107,7 @@ export const incidentResponses = pgTable("incident_responses", {
  responderName:varchar("responder_name",{length:180}).notNull(), responseText:text("response_text").notNull(),
  responseDate:timestamp("response_date",{withTimezone:true}).notNull(), responseTime:varchar("response_time",{length:5}).notNull(),
  associationConfidence:varchar("association_confidence",{length:10}).notNull().default("media"),
+ associationSource:varchar("association_source",{length:20}).notNull().default("automatic"),
  isUncertain:boolean("is_uncertain").notNull().default(false),
  createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
 },t=>({incidentIdx:index("incident_responses_incident_idx").on(t.incidentId)}));

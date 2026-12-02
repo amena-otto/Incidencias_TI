@@ -1,4 +1,5 @@
 import { canonicalize } from "../lib/text.js";
+import { isAnnouncement, isOutOfScopeSubject } from "./message-kind.js";
 
 /**
  * Perfil de importación «Incidencias TI». No modifica el catálogo de 13
@@ -10,7 +11,8 @@ export type ScopeStatus =
   | "atencion_ti"
   | "requiere_revision"
   | "fuera_alcance"
-  | "no_pertinente";
+  | "no_pertinente"
+  | "pendiente_identificacion";
 
 export type TiScope = {
   status: ScopeStatus;
@@ -57,6 +59,27 @@ export function analyzeTiScope(rawText: string): TiScope {
   const text = canonicalize(rawText);
   const tiTopics = matches(text, TI_TOPICS);
   const rawNonTi = matches(text, NON_TI_TOPICS);
+
+  if (isAnnouncement(rawText)) {
+    return {
+      status: "no_pertinente",
+      reason: "Comunicado institucional evaluado por el asunto completo; no es una incidencia.",
+      tiTopics,
+      nonTiTopics: [],
+      mixed: false,
+    };
+  }
+  if (isOutOfScopeSubject(rawText)) {
+    // Se conserva el estado histórico `fuera_alcance`: el asunto se mantiene
+    // visible para revisión, pero nunca se selecciona automáticamente.
+    return {
+      status: "fuera_alcance",
+      reason: "Asunto administrativo ajeno a TI (materiales, mobiliario, limpieza, apertura o programación); no se selecciona automáticamente.",
+      tiTopics,
+      nonTiTopics: rawNonTi,
+      mixed: false,
+    };
+  }
   // "No puedo ingresar a Jaguar para marcar mi asistencia" es un problema de
   // acceso a plataforma: mencionar asistencia no lo vuelve un asunto de RRHH.
   const nonTiTopics = tiTopics.includes("Software y plataformas")
