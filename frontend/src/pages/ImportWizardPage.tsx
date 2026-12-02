@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, FileText, MessageSquareText, Search, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, FileText, MessageSquareText, Search, Upload } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { api, errorMessage, query } from "../lib/api";
 import {
   INCLUSION_LABELS, type Category, type CommitResult, type ContextOrigin, type ExcludedMessage,
-  type ImportPreview, type InclusionStatus, type PreviewCandidate, type Teacher,
+  type ImportPreview, type InclusionStatus, type PreviewCandidate, type Teacher, type UnlinkedResponse,
 } from "../lib/types";
 import {
   Badge, Button, ErrorBanner, Field, Input, Loading, NoPermission, Pagination,
@@ -18,14 +18,20 @@ type CandidatePatch = Partial<PreviewCandidate>;
 
 type CandidateFilter = "" | InclusionStatus | "duplicado";
 
+type ResponseDecision = { messageId: string; action: "link" | "unrelated"; candidateId?: string };
+type ManualSenderMapping = { sender: string; teacherId: string };
+type PhoneAssociationDecision = { sender: string; teacherId: string };
+
 const ORIGIN_LABELS: Record<ContextOrigin, string> = {
   SOLUCION_REAL: "solución real de WhatsApp",
+  CONTEXTO_REAL: "contexto real de WhatsApp",
   PLANTILLA_GENERICA: "plantilla genérica (no prueba resolución)",
   REVISION_MANUAL: "revisión manual",
 };
 
 const ORIGIN_TAGS: Record<ContextOrigin, string> = {
   SOLUCION_REAL: "REAL",
+  CONTEXTO_REAL: "CONTEXTO",
   PLANTILLA_GENERICA: "GENERADA",
   REVISION_MANUAL: "REVISIÓN",
 };
@@ -43,6 +49,7 @@ const STATUS_FILTERS: Array<{ value: CandidateFilter; label: string }> = [
   { value: "requiere_revision", label: "Requiere revisión" },
   { value: "fuera_alcance", label: "Fuera del alcance TI" },
   { value: "no_pertinente", label: "Mensaje no pertinente" },
+  { value: "pendiente_identificacion", label: "Pendiente de identificación" },
   { value: "duplicado", label: "Posible duplicado" },
 ];
 
@@ -51,7 +58,14 @@ function toneFor(status: InclusionStatus | "duplicado" | string): "neutral" | "i
   if (status === "atencion_ti") return "info";
   if (status === "requiere_revision" || status === "duplicado") return "warning";
   if (status === "fuera_alcance" || status === "no_pertinente") return "danger";
+  if (status === "pendiente_identificacion") return "warning";
   return "neutral";
+}
+
+function minutesAfter(candidate: PreviewCandidate, response: UnlinkedResponse): number {
+  const reportTime = Date.parse(`${candidate.date}T${candidate.time}:00Z`);
+  const responseTime = Date.parse(`${response.date}T${response.time}:00Z`);
+  return Math.round((responseTime - reportTime) / 60_000);
 }
 
 export function ImportWizardPage() {
@@ -70,6 +84,14 @@ export function ImportWizardPage() {
   const [confirming, setConfirming] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [excludedDetail, setExcludedDetail] = useState<ExcludedMessage | null>(null);
+  const [responseDecisions, setResponseDecisions] = useState<ResponseDecision[]>([]);
+  const [linkingResponseId, setLinkingResponseId] = useState<string | null>(null);
+  const [responseTargets, setResponseTargets] = useState<Record<string, string>>({});
+  const [expandedResponseId, setExpandedResponseId] = useState<string | null>(null);
+  const [manualSenderMappings, setManualSenderMappings] = useState<ManualSenderMapping[]>([]);
+  const [manualTeacherForSender, setManualTeacherForSender] = useState("");
+  const [registerPhoneForSender, setRegisterPhoneForSender] = useState(false);
+  const [phoneAssociations, setPhoneAssociations] = useState<PhoneAssociationDecision[]>([]);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<CandidateFilter>("");
@@ -77,6 +99,9 @@ export function ImportWizardPage() {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [teacherFilter, setTeacherFilter] = useState("");
   const [excludedSearch, setExcludedSearch] = useState("");
+  const [unlinkedSearch, setUnlinkedSearch] = useState("");
+  const [unlinkedTypeFilter, setUnlinkedTypeFilter] = useState("");
+  const [unlinkedStatusFilter, setUnlinkedStatusFilter] = useState("");
 
   useEffect(() => {
     if (!can("import")) return;
@@ -107,20 +132,48 @@ export function ImportWizardPage() {
       .includes(excludedSearch.toLocaleLowerCase("es"));
   }), [preview, excludedSearch]);
 
+  const filteredUnlinkedResponses = useMemo(() => (preview?.unlinkedResponses ?? []).filter((response) => {
+    const savedDecision = responseDecisions.find((item) => item.messageId === response.id);
+    const isLinked = savedDecision?.action === "link"
+      && candidates.some((candidate) => candidate.candidateId === savedDecision.candidateId && candidate.selected);
+    const status = savedDecision?.action === "unrelated" ? "unrelated" : isLinked ? "linked" : "pending";
+    if (unlinkedStatusFilter && status !== unlinkedStatusFilter) return false;
+    if (unlinkedTypeFilter === "unclassified" && response.responseType) return false;
+    if (unlinkedTypeFilter && unlinkedTypeFilter !== "unclassified" && response.responseType !== unlinkedTypeFilter) return false;
+    if (!unlinkedSearch) return true;
+    const related = response.suggestedCandidates.map(({ candidateId }) => {
+      const candidate = candidates.find((item) => item.candidateId === candidateId);
+      return candidate ? `${candidate.teacherName ?? candidate.requesterName} ${candidate.originalMessage}` : "";
+    }).join(" ");
+    return `${response.sender} ${response.text} ${response.reason} ${related}`.toLocaleLowerCase("es")
+      .includes(unlinkedSearch.toLocaleLowerCase("es"));
+  }), [preview, responseDecisions, candidates, unlinkedStatusFilter, unlinkedTypeFilter, unlinkedSearch]);
+
   const pager = useLocalPager(filteredCandidates);
   const excludedPager = useLocalPager(filteredExcluded);
+  const unlinkedPager = useLocalPager(filteredUnlinkedResponses, 10);
 
   if (!can("import")) return <NoPermission permission="import" />;
 
   function resetSource() {
     setPreview(null);
     setCandidates([]);
+    setPhoneAssociations([]);
+    setManualSenderMappings([]);
     setCommitResult(null);
     setNotice("");
     setError(null);
     setConfirming(false);
     setDetailId(null);
     setExcludedDetail(null);
+    setResponseDecisions([]);
+    setLinkingResponseId(null);
+    setResponseTargets({});
+    setExpandedResponseId(null);
+    setManualSenderMappings([]);
+    setManualTeacherForSender("");
+    setRegisterPhoneForSender(false);
+    setPhoneAssociations([]);
     pager.reset();
     excludedPager.reset();
   }
@@ -128,6 +181,58 @@ export function ImportWizardPage() {
   function patchCandidate(candidateId: string, patch: CandidatePatch) {
     setCandidates((current) => current.map((candidate) =>
       candidate.candidateId === candidateId ? { ...candidate, ...patch } : candidate));
+  }
+
+  function applyResponseDecisions(decisions: ResponseDecision[]) {
+    setResponseDecisions(decisions);
+    if (!preview) return;
+    setCandidates((current) => current.map((candidate) => {
+      const base = preview.candidates.find((item) => item.candidateId === candidate.candidateId) ?? candidate;
+      const linked = decisions.filter((decision) => decision.action === "link" && decision.candidateId === candidate.candidateId)
+        .map((decision) => preview.unlinkedResponses.find((response) => response.id === decision.messageId))
+        .filter((response): response is UnlinkedResponse => Boolean(response));
+      const contextualizable = linked.filter((response) => response.responseType !== null);
+      const contextualization = contextualizable.length
+        ? [
+          ...(base.contextOrigin === "SOLUCION_REAL" || base.contextOrigin === "CONTEXTO_REAL" ? [base.contextualization] : []),
+          ...contextualizable.map((response) => response.text),
+        ].filter(Boolean).join("\n")
+        : base.contextualization;
+      const contextOrigin: ContextOrigin | undefined = contextualizable.some((response) => response.responseType === "SOLUCION_REAL")
+        ? "SOLUCION_REAL"
+        : contextualizable.length ? "CONTEXTO_REAL" : base.contextOrigin;
+      const manualResponses = linked.map((response) => ({
+        id: response.id,
+        position: response.position,
+        sender: response.sender,
+        text: response.text,
+        date: response.date,
+        time: response.time,
+        role: response.responseType === "SOLUCION_REAL" ? "confirmacion" : "respuesta",
+        score: 10,
+        uncertain: false,
+        isStaff: true,
+        associationSource: "manual" as const,
+      }));
+      return {
+        ...candidate,
+        contextualization,
+        contextOrigin,
+        responses: [...base.responses, ...manualResponses],
+      };
+    }));
+  }
+
+  function decideResponse(response: UnlinkedResponse, action: "link" | "unrelated", candidateId?: string) {
+    const decisions = responseDecisions.filter((decision) => decision.messageId !== response.id);
+    if (action === "link" && candidateId) decisions.push({ messageId: response.id, action, candidateId });
+    if (action === "unrelated") decisions.push({ messageId: response.id, action });
+    applyResponseDecisions(decisions);
+    setLinkingResponseId(null);
+  }
+
+  function undoResponseDecision(response: UnlinkedResponse) {
+    applyResponseDecisions(responseDecisions.filter((decision) => decision.messageId !== response.id));
   }
 
   function setAllFiltered(selected: boolean) {
@@ -142,7 +247,7 @@ export function ImportWizardPage() {
       ids.has(candidate.candidateId) ? { ...candidate, selected } : candidate));
   }
 
-  async function analyze() {
+  async function analyze(senderMappings = manualSenderMappings) {
     setBusy(true);
     setError(null);
     setNotice("");
@@ -155,10 +260,13 @@ export function ImportWizardPage() {
       if (file) form.append("file", file);
       else form.append("text", text);
       if (conversationKey.trim()) form.append("conversationKey", conversationKey.trim());
+      if (senderMappings.length) form.append("manualSenderMappings", JSON.stringify(senderMappings));
 
       const { data } = await api.post<ImportPreview>("/imports/preview", form);
       setPreview(data);
       setCandidates(data.candidates);
+      setResponseDecisions([]);
+      setManualSenderMappings(senderMappings);
       setNotice(
         `Análisis terminado: ${data.totalMessages} mensajes reconocidos, ${data.stats.detected} candidatos, ` +
         `${data.stats.low} de baja confianza y ${data.stats.discarded} descartados.`,
@@ -186,9 +294,15 @@ export function ImportWizardPage() {
           contextualization: candidate.contextualization,
           teacherId: candidate.teacherId,
         })),
+        responseDecisions,
+        phoneAssociations,
       });
       setCommitResult(data);
-      setNotice(`Importación confirmada: ${data.saved} registros guardados, ${data.duplicateMessages} duplicados omitidos y ${data.responsesSaved} respuestas asociadas.`);
+      setNotice(
+        `Importación confirmada: ${data.saved} registros guardados, ${data.duplicateMessages} duplicados omitidos; ` +
+        `${data.responsesLinkedAutomatically ?? 0} respuestas automáticas, ${data.responsesLinkedManually ?? 0} manuales, ` +
+        `${data.responsesMarkedUnrelated ?? 0} no relacionadas y ${data.responsesPending ?? 0} pendientes.`,
+      );
       setConfirming(false);
       setText("");
       setFile(null);
@@ -207,6 +321,19 @@ export function ImportWizardPage() {
   const allFilteredSelected = filteredCandidates.length > 0 && filteredCandidates.every((candidate) => candidate.selected);
   const someFilteredSelected = filteredCandidates.some((candidate) => candidate.selected);
   const detailCandidate = candidates.find((candidate) => candidate.candidateId === detailId) ?? null;
+  const decidedResponseIds = new Set(responseDecisions.filter((decision) =>
+    decision.action === "unrelated" || Boolean(candidates.find((candidate) =>
+      candidate.candidateId === decision.candidateId && candidate.selected)))
+    .map((decision) => decision.messageId));
+  const pendingResponses = (preview?.unlinkedResponses ?? []).filter((response) => !decidedResponseIds.has(response.id));
+  const manuallyLinkedCount = new Set(responseDecisions.filter((decision) => decision.action === "link"
+    && candidates.some((candidate) => candidate.candidateId === decision.candidateId && candidate.selected))
+    .map((decision) => decision.messageId)).size;
+  const unrelatedCount = new Set(responseDecisions.filter((decision) => decision.action === "unrelated")
+    .map((decision) => decision.messageId)).size;
+  const automaticallyLinkedCount = new Set(candidates.filter((candidate) => candidate.selected)
+    .flatMap((candidate) => candidate.responses.filter((response) => response.associationSource !== "manual").map((response) => response.id))).size;
+  const pendingResponseCount = pendingResponses.length;
 
   return (
     <>
@@ -255,6 +382,12 @@ export function ImportWizardPage() {
               <div className="mini-stat"><span>Requieren revisión</span><strong>{preview.stats.requiresReview}</strong></div>
               <div className="mini-stat"><span>Fuera del alcance TI</span><strong>{preview.stats.excludedOutOfScope}</strong></div>
               <div className="mini-stat"><span>No pertinentes</span><strong>{preview.stats.excludedNotRelevant}</strong></div>
+              <div className="mini-stat"><span>Pendientes de identificación</span><strong>{preview.stats.excludedPendingIdentification ?? 0}</strong></div>
+              <div className="mini-stat"><span>Respuestas TI detectadas</span><strong>{preview.stats.tiResponsesDetected}</strong></div>
+              <div className="mini-stat"><span>Respuestas vinculadas automáticamente</span><strong>{automaticallyLinkedCount}</strong></div>
+              <div className="mini-stat"><span>Respuestas vinculadas manualmente</span><strong>{manuallyLinkedCount}</strong></div>
+              <div className="mini-stat"><span>Respuestas pendientes</span><strong>{pendingResponseCount}</strong></div>
+              <div className="mini-stat"><span>Marcadas como no relacionadas</span><strong>{unrelatedCount}</strong></div>
               <div className="mini-stat"><span>Duplicados potenciales</span><strong>{preview.stats.possibleDuplicates}</strong></div>
               <div className="mini-stat"><span>Candidatos visibles</span><strong>{preview.stats.detected}</strong></div>
               <div className="mini-stat"><span>Fechas inválidas</span><strong>{preview.invalidDates}</strong></div>
@@ -288,8 +421,9 @@ export function ImportWizardPage() {
               <Field label="Categoría">
                 <Select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); pager.reset(); }}>
                   <option value="">Todas</option>
-                  {[...new Set(candidates.map((candidate) => candidate.categoryLabel))].map((name) =>
-                    <option key={name} value={name}>{name}</option>)}
+                  {[...new Map(candidates.map((candidate) =>
+                    [candidate.categoryLabel, candidate.displayCategoryLabel ?? candidate.categoryLabel])).entries()]
+                    .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </Select>
               </Field>
               <Field label="Docente">
@@ -355,6 +489,143 @@ export function ImportWizardPage() {
               onChange={pager.setPage} />
           </Panel>
 
+          <section className="unlinked-accordion">
+            <details>
+              <summary className="unlinked-summary">
+                <span>Respuestas sin vincular ({pendingResponses.length})</span>
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              <div className="unlinked-content">
+                <div className="filter-grid">
+                  <SearchBox value={unlinkedSearch} onChange={(value) => { setUnlinkedSearch(value); unlinkedPager.reset(); }}
+                    placeholder="Respuesta, personal TI o incidencia" label="Buscar respuestas sin vincular" />
+                  <Field label="Tipo de respuesta">
+                    <Select value={unlinkedTypeFilter} onChange={(event) => {
+                      setUnlinkedTypeFilter(event.target.value);
+                      unlinkedPager.reset();
+                    }}>
+                      <option value="">Todos los tipos</option>
+                      <option value="SOLUCION_REAL">Solución real</option>
+                      <option value="CONTEXTO_REAL">Contexto real</option>
+                      <option value="unclassified">Sin clasificación técnica</option>
+                    </Select>
+                  </Field>
+                  <Field label="Estado de vinculación">
+                    <Select value={unlinkedStatusFilter} onChange={(event) => {
+                      setUnlinkedStatusFilter(event.target.value);
+                      unlinkedPager.reset();
+                    }}>
+                      <option value="">Todos los estados</option>
+                      <option value="pending">Pendiente</option>
+                      <option value="linked">Vinculada manualmente</option>
+                      <option value="unrelated">No relacionada</option>
+                    </Select>
+                  </Field>
+                </div>
+                {preview.unlinkedResponses.length === 0 ? <p className="muted">No hay respuestas TI pendientes.</p>
+                  : filteredUnlinkedResponses.length === 0 ? <p className="muted">No hay respuestas con estos filtros.</p> : (
+                    <div className="tablewrap">
+                      <table className="data-table">
+                        <thead><tr><th>Fecha</th><th>Hora</th><th>Personal TI</th><th>Respuesta</th><th>Incidencia sugerida</th><th>Acción</th></tr></thead>
+                        <tbody>
+                          {unlinkedPager.visible.map((response) => {
+                            const savedDecision = responseDecisions.find((item) => item.messageId === response.id);
+                            const decision = savedDecision?.action === "link"
+                              && !candidates.some((candidate) => candidate.candidateId === savedDecision.candidateId && candidate.selected)
+                              ? undefined : savedDecision;
+                            const suggestion = response.suggestedCandidates[0];
+                            const suggestedCandidate = candidates.find((candidate) => candidate.candidateId === suggestion?.candidateId);
+                            const earlier = candidates.filter((candidate) => candidate.date < response.date
+                              || (candidate.date === response.date && candidate.time <= response.time))
+                              .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+                            return (
+                              <tr key={response.id}>
+                                <td>{response.date}</td>
+                                <td>{response.time}</td>
+                                <td>{response.sender}</td>
+                                <td>
+                                  <div className="clamp-cell" title={expandedResponseId === response.id ? undefined : response.text}>
+                                    {expandedResponseId === response.id ? response.text : response.text.slice(0, 100)}
+                                  </div>
+                                  {response.text.length > 100 && <Button variant="ghost" onClick={() =>
+                                    setExpandedResponseId(expandedResponseId === response.id ? null : response.id)}>
+                                    {expandedResponseId === response.id ? "Ocultar" : "Ver respuesta completa"}
+                                  </Button>}
+                                  <small className="muted">{response.responseType ?? "sin clasificación técnica"} · {response.reason}</small>
+                                </td>
+                                <td>
+                                  {suggestedCandidate
+                                    ? `${suggestedCandidate.teacherName ?? suggestedCandidate.requesterName} · ${suggestedCandidate.time} · ${suggestedCandidate.originalMessage}`
+                                    : "Sin sugerencia temática"}
+                                  {response.suggestedCandidates.length > 1 && (
+                                    <details>
+                                      <summary>Ver incidencias relacionadas ({response.suggestedCandidates.length})</summary>
+                                      <ul>
+                                        {response.suggestedCandidates.map((related) => {
+                                          const candidate = candidates.find((item) => item.candidateId === related.candidateId);
+                                          return candidate ? <li key={related.candidateId}>
+                                            {candidate.teacherName ?? candidate.requesterName} · {candidate.time} · {related.minutesAfterReport} min · {candidate.originalMessage}
+                                          </li> : null;
+                                        })}
+                                      </ul>
+                                    </details>
+                                  )}
+                                  {suggestion && suggestion.minutesAfterReport > 10 && (
+                                    <small className="hint-warning">Fuera de la ventana automática: {suggestion.minutesAfterReport} min</small>
+                                  )}
+                                </td>
+                                <td>
+                                  {decision ? (
+                                    <div className="form-stack">
+                                      <Badge tone={decision.action === "link" ? "info" : "neutral"}>
+                                        {decision.action === "link" ? "Vinculada manualmente" : "No relacionada"}
+                                      </Badge>
+                                      {decision.action === "link" && <small className="muted">
+                                        {candidates.find((candidate) => candidate.candidateId === decision.candidateId)?.requesterName ?? "Incidencia seleccionada"}
+                                      </small>}
+                                      <Button variant="ghost" onClick={() => undoResponseDecision(response)}>Deshacer decisión</Button>
+                                    </div>
+                                  ) : linkingResponseId === response.id ? (
+                                    <div className="form-stack">
+                                      <Field label="Incidencia anterior">
+                                        <Select value={responseTargets[response.id] ?? ""}
+                                          onChange={(event) => setResponseTargets((current) => ({ ...current, [response.id]: event.target.value }))}>
+                                          <option value="">Selecciona incidencia</option>
+                                          {earlier.map((candidate) => (
+                                            <option key={candidate.candidateId} value={candidate.candidateId}>
+                                              {candidate.teacherName ?? candidate.requesterName} · {candidate.time} · {minutesAfter(candidate, response)} min
+                                              {minutesAfter(candidate, response) > 10 ? " (fuera de ventana; manual)" : ""}
+                                              {" · "}{candidate.displayCategoryLabel ?? candidate.categoryLabel} · {candidate.originalMessage.slice(0, 80)}
+                                            </option>
+                                          ))}
+                                        </Select>
+                                      </Field>
+                                      <Button variant="primary" disabled={!responseTargets[response.id]}
+                                        onClick={() => decideResponse(response, "link", responseTargets[response.id])}>Vincular</Button>
+                                      <Button variant="ghost" onClick={() => setLinkingResponseId(null)}>Cancelar</Button>
+                                    </div>
+                                  ) : (
+                                    <div className="button-row">
+                                      <Button onClick={() => setLinkingResponseId(response.id)}>Vincular</Button>
+                                      <Button variant="ghost" onClick={() => decideResponse(response, "unrelated")}>No relacionada</Button>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                {filteredUnlinkedResponses.length > 0 && (
+                  <Pagination page={unlinkedPager.page} totalPages={unlinkedPager.totalPages} total={unlinkedPager.total}
+                    onChange={unlinkedPager.setPage} />
+                )}
+              </div>
+            </details>
+          </section>
+
           <Panel title={`Mensajes excluidos del perfil TI (${filteredExcluded.length})`}
             subtitle="Se conserva la evidencia del análisis, pero no se seleccionan automáticamente para guardar.">
             <div className="filter-row">
@@ -403,6 +674,9 @@ export function ImportWizardPage() {
         <DetailDrawer title="Confirmar importación" subtitle="Revisión humana final" label="Confirmación de importación"
           onClose={() => setConfirming(false)}>
           <p>Se guardarán <strong>{selectedCount}</strong> incidencias TI seleccionadas. Los mensajes excluidos y no seleccionados no se guardarán.</p>
+          {phoneAssociations.length > 0 && <p className="hint-warning">
+            Se agregarán {phoneAssociations.length} teléfono(s) al catálogo del docente. Esta acción requiere permisos de administrador y sólo se ejecuta al confirmar.
+          </p>}
           <p className="muted">La operación se audita y la deduplicación se aplica en el backend.</p>
           <div className="button-row">
             <Button variant="primary" disabled={busy} onClick={() => void commit()}>
@@ -432,6 +706,42 @@ export function ImportWizardPage() {
           <p className="quote">{excludedDetail.originalMessage}</p>
           <p className="muted">Remitente original: {excludedDetail.sender} · {excludedDetail.date} {excludedDetail.time}</p>
           <p className="context-box">{excludedDetail.reason}</p>
+          {excludedDetail.status === "pendiente_identificacion" && (
+            <div className="drawer-section form-stack">
+              <h3>Vinculación manual para este análisis</h3>
+              <Field label="Docente">
+                <Select value={manualTeacherForSender} onChange={(event) => setManualTeacherForSender(event.target.value)}>
+                  <option value="">Selecciona el docente</option>
+                  {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
+                </Select>
+              </Field>
+              <p className="muted">No se crea un docente ni se modifica el catálogo. Se volverá a analizar el archivo con esta decisión temporal.</p>
+              {can("teachers:write") && /^\+?[\d\s().-]{9,}$/.test(excludedDetail.sender) && (
+                <Field label="Teléfono de WhatsApp">
+                  <label className="inline-check">
+                    <input type="checkbox" checked={registerPhoneForSender}
+                      onChange={(event) => setRegisterPhoneForSender(event.target.checked)} />
+                    <span>Agregar este número al catálogo al confirmar la importación (administrador)</span>
+                  </label>
+                </Field>
+              )}
+              <Button variant="primary" disabled={!manualTeacherForSender || busy} onClick={() => {
+                if (!manualTeacherForSender) return;
+                const next = [...manualSenderMappings.filter((mapping) => mapping.sender !== excludedDetail.sender),
+                  { sender: excludedDetail.sender, teacherId: manualTeacherForSender }];
+                const nextPhones = phoneAssociations.filter((phone) => phone.sender !== excludedDetail.sender);
+                if (registerPhoneForSender && can("teachers:write")) {
+                  nextPhones.push({ sender: excludedDetail.sender, teacherId: manualTeacherForSender });
+                }
+                setManualSenderMappings(next);
+                setPhoneAssociations(nextPhones);
+                setManualTeacherForSender("");
+                setRegisterPhoneForSender(false);
+                setExcludedDetail(null);
+                void analyze(next);
+              }}>Vincular y volver a analizar</Button>
+            </div>
+          )}
         </DetailDrawer>
       )}
     </>
@@ -484,6 +794,9 @@ function CandidateRow({ candidate, categories, teachers, onSelect, onPatch, onOp
           onChange={(event) => onPatch({ categoryLabel: event.target.value })}>
           {categoryOptions.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}
         </select>
+        {candidate.displayCategoryLabel && candidate.displayCategoryLabel !== candidate.categoryLabel && (
+          <small className="muted">Etiqueta: {candidate.displayCategoryLabel}</small>
+        )}
       </td>
       <td className="context-cell">
         <textarea aria-label={`Contextualización de ${candidate.candidateId}`} rows={2}

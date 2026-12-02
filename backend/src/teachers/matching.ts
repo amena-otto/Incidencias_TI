@@ -2,7 +2,7 @@ import { normalize, sharedTokens, similarity, wordSimilarity } from "../lib/text
 
 export type TeacherRecord = { id: string; fullName: string; normalizedName: string };
 export type AliasRecord = { teacherId: string; alias: string; normalizedAlias: string };
-export type MatchMethod = "exacto" | "alias" | "normalizado" | "palabras" | "aproximado";
+export type MatchMethod = "telefono" | "exacto" | "alias" | "normalizado" | "palabras" | "aproximado";
 
 export type TeacherSuggestion = {
   teacherId: string;
@@ -58,11 +58,13 @@ export function matchTeacher(
     }
   }
 
-  const priority: Record<MatchMethod, number> = { exacto: 4, alias: 3, normalizado: 3, palabras: 2, aproximado: 1 };
+  const priority: Record<MatchMethod, number> = { telefono: 5, exacto: 4, alias: 3, normalizado: 3, palabras: 2, aproximado: 1 };
   candidates.sort((a, b) => priority[b.method] - priority[a.method] || b.score - a.score);
   const best = candidates[0] ?? null;
   const ambiguous = Boolean(best && candidates.some((item) => item.teacherId !== best.teacherId && priority[item.method] === priority[best.method]));
-  const autoLink = Boolean(best && !ambiguous && ["exacto", "alias", "normalizado", "palabras"].includes(best.method));
+  // Sólo coincidencias exactas, alias o normalizadas pueden enlazarse solas.
+  // "palabras" y "aproximado" quedan como sugerencias para revisión humana.
+  const autoLink = Boolean(best && !ambiguous && ["exacto", "alias", "normalizado"].includes(best.method));
 
   return {
     suggestion: best,

@@ -1,5 +1,5 @@
 import { CATEGORY_NAMES, requestTypeFor } from "../categories.js";
-import type { MessageRole } from "../message-kind.js";
+import { isAnnouncement, isOutOfScopeSubject, type MessageRole } from "../message-kind.js";
 import type { Candidate, ClassifyOptions } from "../rules.js";
 import type { TiScope } from "../ti-scope.js";
 import type { Msg } from "../../importer/whatsapp.js";
@@ -8,6 +8,7 @@ import { contextualize } from "./contextualizer.js";
 import { detect } from "./detector.js";
 import { groupMessages } from "./grouping.js";
 import { analyzeScope, DEFAULT_TI_SCOPE, normalizeScopeConfig } from "./scope.js";
+import { buildSenderCatalog, identifySender, tiStaffNameSet, type SenderCatalog } from "./senders.js";
 import {
   CLASSIFIER_VERSION,
   CONTEXT_WINDOW_MINUTES,
@@ -30,6 +31,9 @@ export type V4PipelineOptions = ClassifyOptions & {
   templates: TemplateCatalog;
   scope?: Partial<ScopeConfig>;
 };
+
+/** Alias amigable de sólo presentación; la categoría canónica sigue siendo OTHER_CATEGORY. */
+export const GENERIC_SUPPORT_DISPLAY = "Solicitud de apoyo TI";
 
 const STAGE_ROLE: Record<ConversationStage, MessageRole> = {
   reporte: "reporte",
@@ -76,12 +80,16 @@ function decide(
     staffNames: ReadonlySet<string>;
     tiStaffNames: ReadonlySet<string>;
     windowMinutes: number;
+    senderCatalog: SenderCatalog;
     messages: readonly Msg[];
     index: number;
     scanFromIndex?: number;
     windowStart?: Date;
   },
 ): V4Decision | null {
+  // Comunicados y asuntos administrativos se descartan por el asunto completo,
+  // antes de cualquier clasificación por palabras clave.
+  if (isAnnouncement(message.text) || isOutOfScopeSubject(message.text)) return null;
   const detection = detect(message.text, options.dictionary);
   if (!detection) return null;
 
@@ -89,6 +97,9 @@ function decide(
     staffNames: options.staffNames,
     tiStaffNames: options.tiStaffNames,
     windowMinutes: options.windowMinutes,
+    senderCatalog: options.senderCatalog,
+    categoryLabel: detection.categoryLabel,
+    topicTerms: detection.concepts.map((concept) => concept.matchedTerm),
     scanFromIndex: options.scanFromIndex,
     windowStart: options.windowStart,
   });
@@ -115,13 +126,17 @@ export function classifyWithCatalog(messages: Msg[], options: V4PipelineOptions)
   const { dictionary, templates } = options;
   const scopeConfig = normalizeScopeConfig({ ...DEFAULT_TI_SCOPE, ...options.scope });
   const staffNames = options.staffNames ?? new Set<string>();
-  const tiStaffNames = options.tiStaffNames ?? staffNames;
+  const senderCatalog = options.senderCatalog ?? buildSenderCatalog({});
+  const tiStaffNames = options.tiStaffNames ?? tiStaffNameSet(senderCatalog);
   // El límite duro de 10 minutos se aplica siempre, incluso si el setting es mayor.
   const windowMinutes = Math.min(options.windowMinutes ?? CONTEXT_WINDOW_MINUTES, CONTEXT_WINDOW_MINUTES);
   const rows: Candidate[] = [];
   const groups = groupMessages(messages, { dictionary, staffNames, windowMinutes });
 
   for (const group of groups) {
+    // Gate de remitente ANTES de agrupar/clasificar: sólo un docente reconocido
+    // por catálogo puede generar una incidencia.
+    if (identifySender(group.first.sender, senderCatalog).role !== "docente") continue;
     const message: Msg = { ...group.first, text: group.text };
     const decision = decide(message, {
       dictionary,
@@ -130,6 +145,7 @@ export function classifyWithCatalog(messages: Msg[], options: V4PipelineOptions)
       staffNames,
       tiStaffNames,
       windowMinutes,
+      senderCatalog,
       messages,
       index: group.startIndex,
       scanFromIndex: group.endIndex,
@@ -155,6 +171,7 @@ export function classifyWithCatalog(messages: Msg[], options: V4PipelineOptions)
         text: fragment.text,
       })),
       categoryLabel: detection.categoryLabel,
+      displayCategoryLabel: detection.generic ? GENERIC_SUPPORT_DISPLAY : detection.categoryLabel,
       requestType: requestTypeFor(detection.categoryLabel),
       contextualization: contextualization.text,
       contextOrigin: contextualization.origin,

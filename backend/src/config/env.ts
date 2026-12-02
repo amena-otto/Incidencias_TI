@@ -20,6 +20,9 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
   GOOGLE_DRIVE_FOLDER_ID: z.string().optional(),
+  // Listas separadas por coma o salto de línea; complementan el catálogo de remitentes.
+  TI_STAFF_ALIASES: z.string().optional(),
+  OTHER_AREA_ALIASES: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);

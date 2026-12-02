@@ -100,7 +100,13 @@ function makePreview(candidates: PreviewCandidate[], excluded: ExcludedMessage[]
       excludedOutOfScope: excluded.filter((row) => row.status === "fuera_alcance").length,
       excludedNotRelevant: excluded.filter((row) => row.status === "no_pertinente").length,
       excludedDuplicates: excluded.filter((row) => row.status === "duplicado").length,
+      tiResponsesDetected: 0,
+      tiResponsesLinkedAutomatically: 0,
+      tiResponsesLinkedManually: 0,
+      tiResponsesPending: 0,
+      tiResponsesUnrelated: 0,
     },
+    unlinkedResponses: [],
     format: "desktop",
     invalidDates: 0,
   };
@@ -170,7 +176,120 @@ describe("Asistente de importación", () => {
       })],
     });
     expect(JSON.stringify(body)).not.toContain("hash-opaco");
-    expect(Object.keys(body as object)).toEqual(["token", "rows"]);
+    expect(Object.keys(body as object)).toEqual(["token", "rows", "responseDecisions", "phoneAssociations"]);
+  });
+
+  it("permite vincular manualmente una respuesta TI y deshacer antes de importar", async () => {
+    post.mockImplementation((path: string) => {
+      if (path.endsWith("/preview")) return Promise.resolve({ data: {
+        ...makePreview([makeCandidate(1)]),
+        unlinkedResponses: [{
+          id: "ti-msg-1", position: 2, date: "2026-11-26", time: "10:02", sender: "Personal TI",
+          text: "Reinicie su equipo e intente nuevamente", responseType: "CONTEXTO_REAL",
+          suggestedCandidates: [{ candidateId: "candidato-1", minutesAfterReport: 2 }],
+          reason: "Respuesta técnica sin vínculo automático.",
+        }],
+        stats: { ...makePreview([makeCandidate(1)]).stats, tiResponsesDetected: 1, tiResponsesPending: 1 },
+      } });
+      if (path.endsWith("/commit")) return Promise.resolve({ data: commitResult });
+      return Promise.resolve({ data: {} });
+    });
+    render(<ImportWizardPage />);
+    await analyzeChat();
+
+    fireEvent.click(screen.getByText("Respuestas sin vincular (1)"));
+    fireEvent.click(screen.getByRole("button", { name: "Vincular" }));
+    fireEvent.change(screen.getByLabelText("Incidencia anterior"), { target: { value: "candidato-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Vincular" }));
+
+    expect(screen.getByText("Respuestas sin vincular (0)")).toBeTruthy();
+    expect((screen.getByLabelText("Contextualización de candidato-1") as HTMLTextAreaElement).value)
+      .toContain("Reinicie su equipo");
+    expect(screen.getByText("CONTEXTO")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer decisión" }));
+    expect(screen.getByText("Respuestas sin vincular (1)")).toBeTruthy();
+    expect((screen.getByLabelText("Contextualización de candidato-1") as HTMLTextAreaElement).value)
+      .not.toContain("Reinicie su equipo");
+  });
+
+  it("marca una respuesta como no relacionada sin crear otra incidencia", async () => {
+    post.mockImplementation((path: string) => {
+      if (path.endsWith("/preview")) return Promise.resolve({ data: {
+        ...makePreview([makeCandidate(1)]),
+        unlinkedResponses: [{
+          id: "ti-msg-2", position: 2, date: "2026-11-26", time: "10:02", sender: "Personal TI",
+          text: "Ok, gracias", responseType: null, suggestedCandidates: [],
+          reason: "Respuesta breve sin contenido técnico.",
+        }],
+      } });
+      if (path.endsWith("/commit")) return Promise.resolve({ data: commitResult });
+      return Promise.resolve({ data: {} });
+    });
+    render(<ImportWizardPage />);
+    await analyzeChat();
+    fireEvent.click(screen.getByText("Respuestas sin vincular (1)"));
+    fireEvent.click(screen.getByRole("button", { name: "No relacionada" }));
+    expect(screen.getByText("Respuestas sin vincular (0)")).toBeTruthy();
+    expect(screen.getAllByText("No relacionada").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: /Revisión de candidatos \(1 seleccionados\)/ })).toBeTruthy();
+  });
+
+  it("muestra primero candidatos y mantiene cerrado el acordeón de respuestas", async () => {
+    post.mockImplementation((path: string) => {
+      if (path.endsWith("/preview")) return Promise.resolve({ data: makePreview([makeCandidate(1)]) });
+      return Promise.resolve({ data: commitResult });
+    });
+    render(<ImportWizardPage />);
+    await analyzeChat();
+
+    const summary = screen.getByText("Respuestas sin vincular (0)");
+    expect(screen.getByRole("heading", { name: /Revisión de candidatos/ })
+      .compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summary.closest("details")?.hasAttribute("open")).toBe(false);
+    expect(screen.queryByRole("columnheader", { name: "Respuesta" })).toBeNull();
+  });
+
+  it("busca y pagina respuestas en grupos máximos de diez sin perder ediciones al plegar", async () => {
+    const responses = Array.from({ length: 12 }, (_, index) => ({
+      id: `ti-msg-${index + 1}`,
+      position: index + 2,
+      date: "2026-11-26",
+      time: `10:${String(index + 2).padStart(2, "0")}`,
+      sender: "Personal TI",
+      text: index === 11 ? "respuesta especial" : `respuesta técnica ${index + 1}`,
+      responseType: "CONTEXTO_REAL" as const,
+      suggestedCandidates: [],
+      reason: "Respuesta técnica sin vínculo automático.",
+    }));
+    post.mockImplementation((path: string) => {
+      if (path.endsWith("/preview")) return Promise.resolve({ data: {
+        ...makePreview([makeCandidate(1)]),
+        unlinkedResponses: responses,
+      } });
+      return Promise.resolve({ data: commitResult });
+    });
+    render(<ImportWizardPage />);
+    await analyzeChat();
+
+    fireEvent.change(screen.getByLabelText("Contextualización de candidato-1"), { target: { value: "edición conservada" } });
+    const summary = screen.getByText("Respuestas sin vincular (12)");
+    fireEvent.click(summary);
+    expect(screen.getAllByRole("button", { name: "Vincular" })).toHaveLength(10);
+    expect(screen.getByText(/12 registro\(s\) · página 1 de 2/)).toBeTruthy();
+
+    fireEvent.click(within(document.querySelector(".unlinked-content")!).getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByText("respuesta especial")).toBeTruthy();
+    fireEvent.click(summary);
+    expect((screen.getByLabelText("Contextualización de candidato-1") as HTMLTextAreaElement).value)
+      .toBe("edición conservada");
+    fireEvent.click(summary);
+    expect(screen.getByText("respuesta especial")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Buscar respuestas sin vincular"), { target: { value: "especial" } });
+    expect(screen.getByText("respuesta especial")).toBeTruthy();
+    expect(screen.queryByText("respuesta técnica 1")).toBeNull();
+    expect(within(document.querySelector(".unlinked-content")!).getByText(/1 registro\(s\) · página 1 de 1/)).toBeTruthy();
   });
 
   it("usa categorías del servidor y no una lista hardcodeada", async () => {
@@ -280,6 +399,7 @@ describe("Asistente de importación", () => {
         requesterName: "Ana Pérez",
         suggestedStatus: "en_atencion",
         responses: [{
+          id: "response-1", position: 2,
           sender: "Personal TI", text: "Me acerco al aula 203", date: "2026-11-26", time: "10:02",
           role: "seguimiento", uncertain: false, score: 8, isStaff: true,
         }],

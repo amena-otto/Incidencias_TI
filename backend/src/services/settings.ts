@@ -47,3 +47,48 @@ export async function getTiScopeConfig(): Promise<ScopeConfig> {
 export async function setTiScopeConfig(config: ScopeConfig): Promise<void> {
   await writeSetting("ti_scope_profile", JSON.stringify(config));
 }
+
+export type SenderCatalogConfig = {
+  tiAliases: string[];
+  otherAreaAliases: string[];
+};
+
+function aliasList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim()).filter(Boolean);
+  }
+  if (typeof value !== "string") return [];
+  return value.split(/[,\n;]/).map((item) => item.trim()).filter(Boolean);
+}
+
+function unique(values: string[]): string[] {
+  return [...new Set(values)];
+}
+
+/**
+ * Alias de remitentes configurables sin migraciones: se leen del setting
+ * `sender_catalog` (JSON) y de las variables de entorno. No hay alias por
+ * defecto en el código: el catálogo institucional es dato de configuración.
+ */
+export async function getSenderCatalogConfig(): Promise<SenderCatalogConfig> {
+  const value = await readSetting("sender_catalog");
+  let stored: { tiAliases?: unknown; otherAreaAliases?: unknown } = {};
+  if (value) {
+    try {
+      stored = JSON.parse(value) as typeof stored;
+    } catch {
+      stored = {};
+    }
+  }
+  return {
+    tiAliases: unique([
+      ...aliasList(env.TI_STAFF_ALIASES),
+      ...aliasList(stored.tiAliases),
+    ]),
+    otherAreaAliases: unique([
+      ...aliasList(env.OTHER_AREA_ALIASES),
+      ...aliasList(stored.otherAreaAliases),
+    ]),
+  };
+}

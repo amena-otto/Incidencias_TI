@@ -1,9 +1,9 @@
 import { Router } from "express";
 import multer from "multer";
-import { and, asc, count, eq, inArray, like } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, like } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { teacherAliases, teachers } from "../db/schema.js";
+import { teacherAliases, teacherPhones, teachers } from "../db/schema.js";
 import { env } from "../config/env.js";
 import { asyncHandler, errors, ok } from "../lib/http.js";
 import { createPreview, consumePreview } from "../lib/preview-store.js";
@@ -12,6 +12,7 @@ import { boundedText, uuidSchema } from "../lib/validation.js";
 import { offsetFor, pagerSchema, pageInfo } from "../lib/pagination.js";
 import { audit, requireAuth, requirePermission } from "../auth/middleware.js";
 import { matchTeacher } from "./matching.js";
+import { normalizeWhatsAppPhone, phoneInputSchema } from "./phone.js";
 import { buildTeacherExport, buildTeacherTemplate, parseTeacherWorkbook, type TeacherImportRow } from "./excel.js";
 
 const r = Router();
@@ -35,6 +36,17 @@ const teacherSchema = z.object({
 const updateSchema = z.object({
   fullName: boundedText(180).optional(),
   email: z.string().trim().email().max(254).nullable().optional(),
+  active: z.boolean().optional(),
+});
+
+const phoneSchema = z.object({
+  originalNumber: phoneInputSchema,
+  isPrimary: z.boolean().optional(),
+});
+
+const phoneUpdateSchema = z.object({
+  originalNumber: phoneInputSchema.optional(),
+  isPrimary: z.boolean().optional(),
   active: z.boolean().optional(),
 });
 
@@ -102,6 +114,91 @@ r.patch("/:id", requirePermission("teachers:write"), asyncHandler(async (req, re
   }).where(eq(teachers.id, id)).returning();
   if (!updated) throw errors.notFound("Docente no encontrado");
   await audit(req, "teacher_updated", "teachers", id, { fields: Object.keys(data) });
+  return ok(res, updated);
+}));
+
+r.get("/:id/phones", requirePermission("teachers:write"), asyncHandler(async (req, res) => {
+  const teacherId = uuidSchema.parse(req.params.id);
+  const [teacher] = await db.select({ id: teachers.id }).from(teachers).where(eq(teachers.id, teacherId)).limit(1);
+  if (!teacher) throw errors.notFound("Docente no encontrado");
+  const rows = await db.select().from(teacherPhones).where(eq(teacherPhones.teacherId, teacherId))
+    .orderBy(desc(teacherPhones.isPrimary), asc(teacherPhones.createdAt));
+  return ok(res, rows);
+}));
+
+r.post("/:id/phones", requirePermission("teachers:write"), asyncHandler(async (req, res) => {
+  const teacherId = uuidSchema.parse(req.params.id);
+  const parsed = phoneSchema.safeParse(req.body);
+  if (!parsed.success) throw errors.badRequest("Número telefónico inválido", parsed.error.flatten());
+  const [teacher] = await db.select({ id: teachers.id }).from(teachers).where(eq(teachers.id, teacherId)).limit(1);
+  if (!teacher) throw errors.notFound("Docente no encontrado");
+
+  const created = await db.transaction(async (tx) => {
+    const active = await tx.select({ id: teacherPhones.id }).from(teacherPhones)
+      .where(and(eq(teacherPhones.teacherId, teacherId), eq(teacherPhones.active, true)));
+    const isPrimary = parsed.data.isPrimary ?? active.length === 0;
+    if (isPrimary) {
+      await tx.update(teacherPhones).set({ isPrimary: false, updatedAt: new Date() })
+        .where(and(eq(teacherPhones.teacherId, teacherId), eq(teacherPhones.active, true)));
+    }
+    const [row] = await tx.insert(teacherPhones).values({
+      teacherId,
+      originalNumber: parsed.data.originalNumber,
+      normalizedNumber: normalizeWhatsAppPhone(parsed.data.originalNumber),
+      isPrimary,
+    }).onConflictDoNothing().returning();
+    return row;
+  });
+  if (!created) throw errors.conflict("El número ya está asociado a un docente activo");
+  await audit(req, "teacher_phone_created", "teacher_phones", created.id, { teacherId, isPrimary: created.isPrimary });
+  return ok(res, created, undefined, 201);
+}));
+
+r.patch("/:id/phones/:phoneId", requirePermission("teachers:write"), asyncHandler(async (req, res) => {
+  const teacherId = uuidSchema.parse(req.params.id);
+  const phoneId = uuidSchema.parse(req.params.phoneId);
+  const parsed = phoneUpdateSchema.safeParse(req.body);
+  if (!parsed.success) throw errors.badRequest("Actualización telefónica inválida", parsed.error.flatten());
+  const [current] = await db.select().from(teacherPhones)
+    .where(and(eq(teacherPhones.id, phoneId), eq(teacherPhones.teacherId, teacherId))).limit(1);
+  if (!current) throw errors.notFound("Teléfono no encontrado");
+  const data = parsed.data;
+  if (data.originalNumber && normalizeWhatsAppPhone(data.originalNumber) !== current.normalizedNumber) {
+    const replacement = await db.transaction(async (tx) => {
+      await tx.update(teacherPhones).set({ active: false, isPrimary: false, updatedAt: new Date() })
+        .where(eq(teacherPhones.id, phoneId));
+      if (data.isPrimary ?? current.isPrimary) {
+        await tx.update(teacherPhones).set({ isPrimary: false, updatedAt: new Date() })
+          .where(and(eq(teacherPhones.teacherId, teacherId), eq(teacherPhones.active, true)));
+      }
+      const [row] = await tx.insert(teacherPhones).values({
+        teacherId,
+        originalNumber: data.originalNumber!,
+        normalizedNumber: normalizeWhatsAppPhone(data.originalNumber!),
+        isPrimary: data.isPrimary ?? current.isPrimary,
+      }).onConflictDoNothing().returning();
+      return row;
+    });
+    if (!replacement) throw errors.conflict("El número ya está asociado a un docente activo");
+    await audit(req, "teacher_phone_changed", "teacher_phones", replacement.id, { teacherId, replaces: phoneId });
+    return ok(res, replacement);
+  }
+
+  const updated = await db.transaction(async (tx) => {
+    if (data.isPrimary === true) {
+      await tx.update(teacherPhones).set({ isPrimary: false, updatedAt: new Date() })
+        .where(and(eq(teacherPhones.teacherId, teacherId), eq(teacherPhones.active, true)));
+    }
+    const [row] = await tx.update(teacherPhones).set({
+      ...(data.active !== undefined ? { active: data.active, ...(data.active ? {} : { isPrimary: false }) } : {}),
+      ...(data.isPrimary !== undefined && data.active !== false ? { isPrimary: data.isPrimary } : {}),
+      updatedAt: new Date(),
+    }).where(eq(teacherPhones.id, phoneId)).returning();
+    return row;
+  });
+  await audit(req, "teacher_phone_updated", "teacher_phones", phoneId, {
+    teacherId, active: updated.active, isPrimary: updated.isPrimary,
+  });
   return ok(res, updated);
 }));
 
