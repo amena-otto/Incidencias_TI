@@ -2,3 +2,5 @@ export type RequestType = "ti" | "asistencia" | "operaciones" | "infraestructura
 export type IncidentStatus = "pendiente" | "en_atencion" | "resuelto" | "cerrado" | "descartado";
 export type Confidence = "alta" | "media" | "baja";
 export type Role = "admin" | "tecnico" | "consulta";
+export type RequesterKind = "docente" | "estudiante" | "otra_area" | "ti" | "desconocido";
+export type IncidentOrigin = "importacion" | "manual" | "api";

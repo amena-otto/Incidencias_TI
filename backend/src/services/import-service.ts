@@ -21,8 +21,9 @@ import { classifyTiResponse } from "../classifier/v4/conversation.js";
 import { parseConversation, type Msg } from "../importer/whatsapp.js";
 import { matchTeacher } from "../teachers/matching.js";
 import { normalizeWhatsAppPhone, phoneInputSchema } from "../teachers/phone.js";
+import { requesterKindFromSenderRole } from "../incidents/requester.js";
 import { getClassifierEngine, getContextWindowMinutes, getSenderCatalogConfig, getTiScopeConfig } from "./settings.js";
-import type { Confidence, RequestType } from "../db/schema.types.js";
+import type { Confidence, RequestType, RequesterKind } from "../db/schema.types.js";
 
 export type PreviewCandidate = {
   candidateId: string;
@@ -30,6 +31,8 @@ export type PreviewCandidate = {
   date: string;
   time: string;
   requesterName: string;
+  /** Tipo de solicitante derivado del rol del clasificador; sólo trazabilidad. */
+  requesterKind: RequesterKind;
   originalMessage: string;
   /** Fragmentos originales que formaron la solicitud agrupada (V4). */
   fragments?: Array<{ id: string; position: number; date: string; time: string; sender: string; text: string }>;
@@ -273,6 +276,7 @@ export async function createImportPreview(input: {
       date: row.date,
       time: row.time,
       requesterName: row.requesterName,
+      requesterKind: requesterKindFromSenderRole(identity?.role),
       originalMessage: row.originalMessage,
       fragments: row.fragments,
       categoryLabel: row.categoryLabel,
@@ -747,6 +751,8 @@ export async function commitImport(
         requesterName: row.teacherId
           ? teacherById.get(row.teacherId)!
           : phoneInputSchema.safeParse(row.requesterName).success ? "Docente sin identificar" : row.requesterName,
+        requesterKind: row.requesterKind,
+        origin: "importacion",
         teacherId: row.teacherId ?? null,
         originalMessage: row.originalMessage,
         normalizedMessage: normalize(row.originalMessage),
@@ -824,6 +830,8 @@ export async function commitImport(
           contextOrigin: row.contextOrigin ?? null,
           contextTemplateId: row.contextTemplateId ?? null,
           teacherId: row.teacherId ?? null,
+          requesterKind: row.requesterKind,
+          origin: "importacion",
           responsesAssociated: row.responses.length,
         },
         notes: originalMessage ? "Registro creado desde una importación revisada." : "Registro creado; el mensaje original ya existía.",

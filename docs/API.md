@@ -98,6 +98,8 @@ curl -X PATCH http://localhost:3001/api/incidents/<uuid> \
 | `GET` | `/api/incidents/:id` | `incidents:read` | Detalle, mensajes, respuestas e historial |
 | `PATCH` | `/api/incidents/:id` | `incidents:write` | Estado, responsable y solución |
 | `POST` | `/api/incidents/:id/responses` | `incidents:write` | Registra respuesta interna |
+| `POST` | `/api/incidents/:id/students` | `incidents:write` | Vincula un estudiante a la incidencia |
+| `DELETE` | `/api/incidents/:id/students/:studentId` | `incidents:write` | Desvincula un estudiante |
 | `GET` | `/api/dashboard` | `incidents:read` | Indicadores y series |
 | `GET` | `/api/reports/xlsx` | `reports:read` | Descarga Excel de dos hojas (`Incidencias`, `Resumen`) |
 | `GET` | `/api/reports/meta` | `reports:read` | Metadatos del reporte |
@@ -113,6 +115,10 @@ curl -X PATCH http://localhost:3001/api/incidents/<uuid> \
 | `POST` | `/api/teachers/import/commit` | `teachers:write` | Guarda filas seleccionadas |
 | `GET` | `/api/teachers/export` | sesión | Exporta catálogo XLSX |
 | `POST` | `/api/teachers/match` | sesión | Prueba coincidencia de nombre |
+| `GET` | `/api/students` | `students:read` | Catálogo con búsqueda y paginación |
+| `GET` | `/api/students/:id` | `students:read` | Detalle de estudiante |
+| `POST` | `/api/students` | `students:write` | Crea estudiante |
+| `PATCH` | `/api/students/:id` | `students:write` | Edita o activa/desactiva |
 | `GET` | `/api/users` | `users:write` | Lista usuarios sin contraseñas, con búsqueda y paginación |
 | `POST` | `/api/users` | `users:write` | Crea usuario |
 | `PATCH` | `/api/users/:id` | `users:write` | Cambia nombre, rol o estado |
@@ -199,8 +205,8 @@ Es idempotente: con o sin sesión devuelve HTTP 200 y `{ "ok": true, "data": { "
 
 ```json
 {
-  "admin": ["import", "incidents:write", "incidents:read", "teachers:write", "categories:write", "reports:read", "users:write", "config:write", "history:read"],
-  "tecnico": ["import", "incidents:write", "incidents:read", "reports:read", "history:read"],
+  "admin": ["import", "incidents:write", "incidents:read", "teachers:write", "students:write", "students:read", "categories:write", "reports:read", "users:write", "config:write", "history:read"],
+  "tecnico": ["import", "incidents:write", "incidents:read", "students:read", "reports:read", "history:read"],
   "consulta": ["incidents:read", "reports:read"]
 }
 ```
@@ -351,6 +357,8 @@ Cuando V4 está activo, el servidor registra correcciones humanas al confirmar l
 
 Ninguna corrección crea ni activa reglas globales ni plantillas por sí sola: las propuestas quedan como sugerencias pendientes y rigen sólo para próximas importaciones tras aprobación y edición explícita. El origen del texto (`SOLUCION_REAL`, `PLANTILLA_GENERICA` o `REVISION_MANUAL`) se muestra de forma discreta en el preview y es editable en el drawer de detalle.
 
+Cada candidato incluye además `requesterKind` (`docente`, `estudiante`, `otra_area`, `ti` o `desconocido`), derivado del rol que ya calcula el clasificador V4. Es sólo metadato de trazabilidad: no modifica la clasificación, la categoría ni la confianza. Al confirmar, la incidencia se persiste con `origin: "importacion"` y el mismo `requesterKind`; ambos quedan también en el historial de la incidencia.
+
 `POST /api/incidents/bulk` acepta el mismo cuerpo y aplica exactamente el mismo servicio. No es una ruta para guardar registros arbitrarios.
 
 ## 6. Incidencias
@@ -362,21 +370,31 @@ curl -b cookies.txt \
   'http://localhost:3001/api/incidents?page=1&limit=20&from=2026-11-01&to=2026-11-26&status=pendiente'
 ```
 
-Filtros admitidos: `page`, `limit` (`5`, `10` o `20`; por defecto `10`), `sortBy`, `sortDir`, `from`, `to`, `status`, `requestType`, `categoryId`, `teacherId`, `assignedTo`, `search`.
+Filtros admitidos: `page`, `limit` (`5`, `10` o `20`; por defecto `10`), `sortBy`, `sortDir`, `from`, `to`, `status`, `requestType`, `categoryId`, `teacherId`, `assignedTo`, `requesterKind`, `origin`, `studentId`, `search`.
+
+`requesterKind` acepta `docente`, `estudiante`, `otra_area`, `ti` o `desconocido`; `origin` acepta `importacion`, `manual` o `api`. Cada elemento del listado incluye `requesterKind` y `origin`.
 
 `meta` incluye `page`, `limit`, `total` y `totalPages`.
 
 ### Detalle
 
-`GET /api/incidents/:id` devuelve la incidencia más `messages`, `responses` e `history`.
+`GET /api/incidents/:id` devuelve la incidencia más `messages`, `responses`, `history` y `students` (estudiantes vinculados con `isRequester` y `linkedAt`).
 
 ### Actualización
 
 ```json
-{ "status": "resuelto", "assignedTo": "uuid-o-null", "solution": "Se restableció la conexión" }
+{ "status": "resuelto", "assignedTo": "uuid-o-null", "solution": "Se restableció la conexión", "requesterKind": "estudiante" }
 ```
 
-El servidor rechaza transiciones no permitidas y exige solución de al menos 5 caracteres para `resuelto`.
+El servidor rechaza transiciones no permitidas y exige solución de al menos 5 caracteres para `resuelto`. `requesterKind` sólo actualiza el metadato de trazabilidad.
+
+### Vínculo con estudiantes
+
+```json
+{ "studentId": "uuid", "isRequester": true }
+```
+
+`POST /api/incidents/:id/students` es idempotente: repetir la solicitud actualiza `isRequester`. `DELETE /api/incidents/:id/students/:studentId` elimina el vínculo. Ambos exigen `incidents:write`, validan que la incidencia y el estudiante existan y registran el cambio en el historial.
 
 ### Respuesta interna
 
@@ -437,6 +455,12 @@ La importación Excel sigue el mismo patrón de dos fases:
 
 1. `POST /api/teachers/import/preview` con `multipart/form-data` y campo `file`.
 2. `POST /api/teachers/import/commit` con `{ "token": "...", "rows": [{ "rowNumber": 2, "selected": true }] }`.
+
+### Estudiantes
+
+`GET /api/students` admite `search` por nombre normalizado, código o correo, `active` (`true`/`false`), `page` y `limit` (`5`/`10`/`20`). `POST /api/students` acepta `fullName`, `email` opcional y `code` opcional; `POST` y `PATCH` exigen `students:write` y rechazan códigos duplicados. `PATCH /api/students/:id` acepta `fullName`, `email`, `code` y `active`.
+
+El catálogo es independiente del de docentes: no altera la asociación de remitentes ni el clasificador.
 
 ### Usuarios
 

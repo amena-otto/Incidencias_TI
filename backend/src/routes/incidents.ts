@@ -1,11 +1,13 @@
 import { Router } from "express";
-import { and, asc, desc, eq, gte, like, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, like, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client.js";
 import {
-  categories, incidentHistory, incidentMessages, incidentResponses, incidents, profiles, teachers,
+  categories, incidentHistory, incidentMessages, incidentResponses, incidentStudents, incidents, profiles,
+  students, teachers,
 } from "../db/schema.js";
 import type { IncidentStatus } from "../db/schema.types.js";
+import { REQUESTER_KINDS } from "../incidents/requester.js";
 import { asyncHandler, errors, ok } from "../lib/http.js";
 import { dateStringSchema, limaDateTime, paginationSchema, uuidSchema } from "../lib/validation.js";
 import { audit, requireAuth, requirePermission } from "../auth/middleware.js";
@@ -15,6 +17,9 @@ import type { ContextOrigin } from "../classifier/v4/types.js";
 
 const r = Router();
 r.use(requireAuth);
+
+/** Orígenes formales del registro, alineados con el enum de la base. */
+const INCIDENT_ORIGINS = ["importacion", "manual", "api"] as const;
 
 const allowedTransitions: Record<IncidentStatus, IncidentStatus[]> = {
   pendiente: ["en_atencion", "resuelto", "descartado"],
@@ -32,6 +37,9 @@ const listSchema = paginationSchema().extend({
   categoryId: uuidSchema.optional(),
   teacherId: uuidSchema.optional(),
   assignedTo: uuidSchema.optional(),
+  requesterKind: z.enum(REQUESTER_KINDS).optional(),
+  origin: z.enum(INCIDENT_ORIGINS).optional(),
+  studentId: uuidSchema.optional(),
   search: z.string().trim().max(120).optional(),
 });
 
@@ -74,6 +82,12 @@ r.get("/", requirePermission("incidents:read"), asyncHandler(async (req, res) =>
   if (q.categoryId) filters.push(eq(incidents.categoryId, q.categoryId));
   if (q.teacherId) filters.push(eq(incidents.teacherId, q.teacherId));
   if (q.assignedTo) filters.push(eq(incidents.assignedTo, q.assignedTo));
+  if (q.requesterKind) filters.push(eq(incidents.requesterKind, q.requesterKind));
+  if (q.origin) filters.push(eq(incidents.origin, q.origin));
+  if (q.studentId) {
+    filters.push(inArray(incidents.id, db.select({ id: incidentStudents.incidentId })
+      .from(incidentStudents).where(eq(incidentStudents.studentId, q.studentId))));
+  }
   if (q.search) {
     const pattern = `%${q.search}%`;
     filters.push(or(like(incidents.requesterName, pattern), like(incidents.originalMessage, pattern), like(incidents.contextualization ?? incidents.originalMessage, pattern)));
@@ -88,6 +102,7 @@ r.get("/", requirePermission("incidents:read"), asyncHandler(async (req, res) =>
       status: incidents.status, contextualization: incidents.contextualization,
       confidenceLevel: incidents.confidenceLevel, confidenceExplanation: incidents.confidenceExplanation,
       possibleDuplicate: incidents.normalizedMessage,
+      requesterKind: incidents.requesterKind, origin: incidents.origin,
       teacherId: incidents.teacherId,
       teacherName: teachers.fullName, assignedName: profiles.fullName, createdAt: incidents.createdAt,
       channel: incidents.channel, importId: incidents.importId,
@@ -120,6 +135,8 @@ r.get("/filters", requirePermission("incidents:read"), asyncHandler(async (_req,
     responsibles: profileRows,
     statuses: ["pendiente", "en_atencion", "resuelto", "cerrado", "descartado"],
     requestTypes: ["ti", "asistencia", "operaciones", "infraestructura", "seguridad", "otros"],
+    requesterKinds: [...REQUESTER_KINDS],
+    origins: [...INCIDENT_ORIGINS],
   });
 }));
 
@@ -127,14 +144,19 @@ r.get("/:id", requirePermission("incidents:read"), asyncHandler(async (req, res)
   const id = uuidSchema.parse(req.params.id);
   const [incident] = await db.select().from(incidents).where(eq(incidents.id, id)).limit(1);
   if (!incident) throw errors.notFound("Incidencia no encontrada");
-  const [messages, responses, history] = await Promise.all([
+  const [messages, responses, history, linkedStudents] = await Promise.all([
     db.select().from(incidentMessages).where(eq(incidentMessages.incidentId, id)).orderBy(asc(incidentMessages.position)),
     db.select().from(incidentResponses).where(eq(incidentResponses.incidentId, id)).orderBy(asc(incidentResponses.createdAt)),
     db.select({ id: incidentHistory.id, action: incidentHistory.action, previousValue: incidentHistory.previousValue, newValue: incidentHistory.newValue, notes: incidentHistory.notes, createdAt: incidentHistory.createdAt, actor: profiles.fullName })
       .from(incidentHistory).leftJoin(profiles, eq(incidentHistory.actorId, profiles.id))
       .where(eq(incidentHistory.incidentId, id)).orderBy(asc(incidentHistory.createdAt)),
+    db.select({
+      id: students.id, fullName: students.fullName, code: students.code, email: students.email,
+      isRequester: incidentStudents.isRequester, linkedAt: incidentStudents.createdAt,
+    }).from(incidentStudents).innerJoin(students, eq(incidentStudents.studentId, students.id))
+      .where(eq(incidentStudents.incidentId, id)).orderBy(asc(students.fullName)),
   ]);
-  return ok(res, { ...incident, messages, responses, history });
+  return ok(res, { ...incident, messages, responses, history, students: linkedStudents });
 }));
 
 const updateSchema = z.object({
@@ -144,6 +166,7 @@ const updateSchema = z.object({
   categoryLabel: z.string().trim().min(1).max(120).optional(),
   contextualization: z.string().trim().max(4000).nullable().optional(),
   teacherId: z.string().uuid().nullable().optional(),
+  requesterKind: z.enum(REQUESTER_KINDS).optional(),
 });
 
 r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, res) => {
@@ -189,6 +212,7 @@ r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, r
     ...(categoryChange ?? {}),
     ...(parsed.data.contextualization !== undefined ? { contextualization: parsed.data.contextualization } : {}),
     ...(parsed.data.teacherId !== undefined ? { teacherId: parsed.data.teacherId } : {}),
+    ...(parsed.data.requesterKind !== undefined ? { requesterKind: parsed.data.requesterKind } : {}),
     ...(nextStatus === "resuelto" ? { resolvedAt: new Date() } : {}),
     updatedAt: new Date(),
   }).where(eq(incidents.id, id)).returning();
@@ -200,10 +224,12 @@ r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, r
     previousValue: {
       status: current.status, assignedTo: current.assignedTo, solution: current.solution,
       categoryLabel: current.categoryLabel, contextualization: current.contextualization, teacherId: current.teacherId,
+      requesterKind: current.requesterKind,
     },
     newValue: {
       status: updated.status, assignedTo: updated.assignedTo, solution: updated.solution,
       categoryLabel: updated.categoryLabel, contextualization: updated.contextualization, teacherId: updated.teacherId,
+      requesterKind: updated.requesterKind,
     },
     notes: "Cambio registrado desde la gestión de incidencias.",
   });
@@ -236,6 +262,57 @@ r.post("/:id/responses", requirePermission("incidents:write"), asyncHandler(asyn
   });
   await audit(req, "incident_response_created", "incidents", incidentId);
   return ok(res, saved, undefined, 201);
+}));
+
+r.post("/:id/students", requirePermission("incidents:write"), asyncHandler(async (req, res) => {
+  const incidentId = uuidSchema.parse(req.params.id);
+  const parsed = z.object({
+    studentId: uuidSchema,
+    isRequester: z.boolean().optional(),
+  }).safeParse(req.body);
+  if (!parsed.success) throw errors.badRequest("Datos inválidos", parsed.error.flatten());
+  const [incident] = await db.select({ id: incidents.id }).from(incidents).where(eq(incidents.id, incidentId)).limit(1);
+  if (!incident) throw errors.notFound("Incidencia no encontrada");
+  const [student] = await db.select({ id: students.id }).from(students).where(eq(students.id, parsed.data.studentId)).limit(1);
+  if (!student) throw errors.badRequest("El estudiante indicado no existe en el catálogo");
+
+  // El vínculo es idempotente: repetir la solicitud actualiza la marca de solicitante.
+  const [linked] = await db.insert(incidentStudents).values({
+    incidentId,
+    studentId: parsed.data.studentId,
+    isRequester: parsed.data.isRequester ?? true,
+  }).onConflictDoUpdate({
+    target: [incidentStudents.incidentId, incidentStudents.studentId],
+    set: { isRequester: parsed.data.isRequester ?? true },
+  }).returning();
+  await db.insert(incidentHistory).values({
+    incidentId,
+    actorId: req.user!.id,
+    action: "estudiante_vinculado",
+    newValue: { studentId: parsed.data.studentId, isRequester: linked.isRequester },
+    notes: "Vínculo entre incidencia y estudiante registrado manualmente.",
+  });
+  await audit(req, "incident_student_linked", "incidents", incidentId, { studentId: parsed.data.studentId });
+  return ok(res, linked, undefined, 201);
+}));
+
+r.delete("/:id/students/:studentId", requirePermission("incidents:write"), asyncHandler(async (req, res) => {
+  const incidentId = uuidSchema.parse(req.params.id);
+  const studentId = uuidSchema.parse(req.params.studentId);
+  const [removed] = await db.delete(incidentStudents).where(and(
+    eq(incidentStudents.incidentId, incidentId),
+    eq(incidentStudents.studentId, studentId),
+  )).returning();
+  if (!removed) throw errors.notFound("El estudiante no está vinculado a esta incidencia");
+  await db.insert(incidentHistory).values({
+    incidentId,
+    actorId: req.user!.id,
+    action: "estudiante_desvinculado",
+    previousValue: { studentId, isRequester: removed.isRequester },
+    notes: "Vínculo entre incidencia y estudiante eliminado manualmente.",
+  });
+  await audit(req, "incident_student_unlinked", "incidents", incidentId, { studentId });
+  return ok(res, { removed: true });
 }));
 
 export default r;

@@ -12,6 +12,7 @@ await import("../classifier/v4/sender-gate.test.js");
 await import("../teachers/matching.test.js");
 await import("../teachers/phone.test.js");
 await import("../teachers/excel.test.js");
+await import("../incidents/requester.test.js");
 await import("../lib/validation.test.js");
 await import("../lib/pagination.test.js");
 await import("../auth/password.test.js");
