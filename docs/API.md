@@ -372,7 +372,7 @@ curl -b cookies.txt \
 
 Filtros admitidos: `page`, `limit` (`5`, `10` o `20`; por defecto `10`), `sortBy`, `sortDir`, `from`, `to`, `status`, `requestType`, `categoryId`, `teacherId`, `assignedTo`, `requesterKind`, `origin`, `studentId`, `search`.
 
-`requesterKind` acepta `docente`, `estudiante`, `otra_area`, `ti` o `desconocido`; `origin` acepta `importacion`, `manual` o `api`. Cada elemento del listado incluye `requesterKind` y `origin`.
+`requesterKind` acepta `docente`, `estudiante`, `otra_area`, `ti` o `desconocido`; `origin` acepta `importacion`, `manual` o `api`. Cada elemento del listado incluye `requesterKind`, `origin` y los hitos de atención (`firstResponseAt`, `attentionStartedAt`, `resolvedAt`, `closedAt`), que pueden ser `null`.
 
 `GET /api/incidents/filters` entrega categorías, docentes, responsables y estudiantes activos, además de estados, tipos, `requesterKinds` y `origins` para construir la barra de filtros.
 
@@ -389,6 +389,17 @@ Filtros admitidos: `page`, `limit` (`5`, `10` o `20`; por defecto `10`), `sortBy
 ```
 
 El servidor rechaza transiciones no permitidas y exige solución de al menos 5 caracteres para `resuelto`. `requesterKind` sólo actualiza el metadato de trazabilidad.
+
+### Hitos de atención
+
+Cada incidencia expone `attentionStartedAt`, `firstResponseAt`, `resolvedAt` y `closedAt` (fecha ISO o `null`). Se fijan de forma aditiva:
+
+- `attentionStartedAt`: primera transición a `en_atencion`; no se sobrescribe.
+- `firstResponseAt`: primera respuesta interna registrada.
+- `resolvedAt`: al entrar en `resuelto` (comportamiento ya existente).
+- `closedAt`: al pasar a `cerrado`.
+
+Las transiciones de estado y las asignaciones también se registran en `incident_time_events` como auditoría (`inicio`, `reanudacion`, `resolucion`, `cierre`, `pausa`, `reapertura`, `asignacion`). Los hitos son metadatos operativos: no intervienen en el clasificador ni en la asociación de remitentes.
 
 ### Vínculo con estudiantes
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Filter, PencilLine, RefreshCw, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { api, errorMessage, query } from "../lib/api";
-import { formatDate, formatDateTime } from "../lib/format";
+import { formatDate, formatDateTime, formatDuration } from "../lib/format";
 import {
   ALLOWED_TRANSITIONS, INCIDENT_ORIGIN_LABELS, REQUESTER_KIND_LABELS, REQUEST_TYPE_LABELS, STATUS_LABELS,
   type ContextOrigin, type FilterOptions, type IncidentDetail, type IncidentListItem, type RequesterKind, type Status,
@@ -308,6 +308,30 @@ function InlineContextEditor({ id, value, origin, onSave }: {
   );
 }
 
+/** Hitos operativos de la incidencia; no intervienen en el clasificador. */
+function MilestonePanel({ detail }: { detail: IncidentDetail }) {
+  const attentionBase = detail.attentionStartedAt ?? detail.createdAt;
+  const items = [
+    { label: "Inicio de atención", value: detail.attentionStartedAt, duration: formatDuration(detail.createdAt, detail.attentionStartedAt) },
+    { label: "Primera respuesta", value: detail.firstResponseAt, duration: formatDuration(detail.createdAt, detail.firstResponseAt) },
+    { label: "Resolución", value: detail.resolvedAt, duration: formatDuration(attentionBase, detail.resolvedAt) },
+    { label: "Cierre", value: detail.closedAt, duration: formatDuration(detail.resolvedAt ?? attentionBase, detail.closedAt) },
+  ];
+  return (
+    <Panel title="Hitos de atención" subtitle="Tiempos operativos; no alteran la clasificación ni la asociación de remitentes.">
+      <div className="milestone-grid">
+        {items.map((item) => (
+          <div key={item.label} className="milestone">
+            <strong>{item.label}</strong>
+            <span>{item.value ? formatDateTime(item.value) : "Pendiente"}</span>
+            <small>{item.value ? `Duración: ${item.duration}` : "Sin registrar"}</small>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
 function IncidentDrawer({ detail, responsibles, studentOptions, canWrite, onClose, onSaved }: {
   detail: IncidentDetail;
   responsibles: Array<{ id: string; fullName: string }>;
@@ -444,6 +468,8 @@ function IncidentDrawer({ detail, responsibles, studentOptions, canWrite, onClos
               </div>
             ))}
           </Panel>
+
+          <MilestonePanel detail={detail} />
 
           <Panel title="Estudiantes vinculados" subtitle="Vínculos de trazabilidad; no modifican la clasificación de la incidencia.">
             {detail.students.length === 0 ? <p className="muted">Sin estudiantes vinculados.</p> : (

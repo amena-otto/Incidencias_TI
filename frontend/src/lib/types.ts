@@ -287,6 +287,11 @@ export type IncidentListItem = {
   channel: string;
   importId: string | null;
   createdAt: string;
+  /** Hitos de atención; se muestran sólo como trazabilidad operativa. */
+  firstResponseAt: string | null;
+  attentionStartedAt: string | null;
+  resolvedAt: string | null;
+  closedAt: string | null;
 };
 
 export type IncidentDetail = IncidentListItem & {

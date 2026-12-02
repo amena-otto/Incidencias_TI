@@ -6,6 +6,39 @@ Las versiones se ordenan de más reciente a más antigua. Un estado «en desarro
 
 ---
 
+## [Fase 5 · hitos de atención] — 2026-12-02 — en desarrollo
+
+**Rama:** `feat/smartdesk-2.0-fase5`. Consume las columnas y la tabla de hitos de `0005`; no añade migración nueva.
+
+### Añadidos
+
+- Backend: hitos `attentionStartedAt` (primera entrada en `en_atencion`), `firstResponseAt` (primera respuesta interna), `resolvedAt` y `closedAt` (cierre).
+- Las transiciones de estado y las asignaciones se registran en `incident_time_events` como auditoría (`inicio`, `reanudacion`, `resolucion`, `cierre`, `pausa`, `reapertura`, `asignacion`).
+- Listado y detalle de incidencias exponen los cuatro hitos.
+- Detalle en la interfaz: panel **Hitos de atención** con fecha y duración de cada hito.
+- Helper puro `formatDuration` para mostrar duraciones legibles.
+
+### Invariantes respetadas
+
+- Sin cambios en el clasificador, sus reglas, diccionarios, prioridades, asociación de remitentes ni contratos de resultado.
+- La tabla de incidencias conserva sus seis columnas; los hitos viven en el detalle y en la API.
+- No se aplicaron migraciones ni se escribió en Neon.
+
+### Resultado de pruebas
+
+- `typecheck` y `build` correctos en frontend y backend.
+- Backend: **100/100** pruebas (4 nuevas de hitos).
+- Frontend: **37/37** pruebas (2 nuevas de duraciones).
+- `eval:v4` sin cambios: V4 P/R/F1 0.9286 · Asociación V4 1 · V3 0.6 · Fidelidad/origen 0.6667.
+
+### Limitaciones conocidas
+
+- Requiere `0005` aplicada en el entorno.
+- Los hitos históricos previos a la fase quedan en `null` hasta que ocurra la transición o respuesta correspondiente; no se hace backfill automático.
+- No incluye corrección manual de hitos (`incident_corrections`).
+
+---
+
 ## [Fase 4 · interfaz de estudiantes y filtros de trazabilidad] — 2026-12-02 — en desarrollo
 
 **Rama:** `feat/smartdesk-2.0-fase4`. Requiere las migraciones de Fase 2 y las rutas de Fase 3.

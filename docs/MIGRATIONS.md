@@ -28,6 +28,8 @@ Es **aditiva y reversible**. No elimina ni reescribe mensajes, categorías, esta
 
 Los rellenos de `origin` y `requester_kind` sólo completan filas existentes; no modifican el contenido de las incidencias.
 
+La Fase 5 (hitos de atención) **no introduce una migración nueva**: consume las columnas `first_response_at`, `attention_started_at`, `closed_at` y la tabla `incident_time_events` ya incluidas en `0005`. Por tanto, la UI y la API de hitos requieren que `0005` esté aplicada.
+
 ## Aplicar (sólo con autorización)
 
 1. Respaldar la base (snapshot de Neon o `pg_dump`).

@@ -3,10 +3,13 @@ import { and, asc, desc, eq, gte, inArray, like, lte, or, sql } from "drizzle-or
 import { z } from "zod";
 import { db } from "../db/client.js";
 import {
-  categories, incidentHistory, incidentMessages, incidentResponses, incidentStudents, incidents, profiles,
-  students, teachers,
+  categories, incidentHistory, incidentMessages, incidentResponses, incidentStudents, incidents, incidentTimeEvents,
+  profiles, students, teachers,
 } from "../db/schema.js";
 import type { IncidentStatus } from "../db/schema.types.js";
+import {
+  firstResponseMilestone, statusEventType, statusMilestones,
+} from "../incidents/milestones.js";
 import { REQUESTER_KINDS } from "../incidents/requester.js";
 import { asyncHandler, errors, ok } from "../lib/http.js";
 import { dateStringSchema, limaDateTime, paginationSchema, uuidSchema } from "../lib/validation.js";
@@ -106,6 +109,8 @@ r.get("/", requirePermission("incidents:read"), asyncHandler(async (req, res) =>
       teacherId: incidents.teacherId,
       teacherName: teachers.fullName, assignedName: profiles.fullName, createdAt: incidents.createdAt,
       channel: incidents.channel, importId: incidents.importId,
+      firstResponseAt: incidents.firstResponseAt, attentionStartedAt: incidents.attentionStartedAt,
+      resolvedAt: incidents.resolvedAt, closedAt: incidents.closedAt,
     }).from(incidents)
       .leftJoin(teachers, eq(incidents.teacherId, teachers.id))
       .leftJoin(profiles, eq(incidents.assignedTo, profiles.id))
@@ -207,6 +212,10 @@ r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, r
     if (!teacher) throw errors.badRequest("El docente indicado no existe en el catálogo");
   }
 
+  // Hitos operativos: se calculan antes del UPDATE para fijarlos una sola vez.
+  const now = new Date();
+  const milestones = nextStatus ? statusMilestones(current, nextStatus, now) : {};
+
   const [updated] = await db.update(incidents).set({
     ...(nextStatus ? { status: nextStatus } : {}),
     ...(parsed.data.assignedTo !== undefined ? { assignedTo: parsed.data.assignedTo } : {}),
@@ -215,8 +224,8 @@ r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, r
     ...(parsed.data.contextualization !== undefined ? { contextualization: parsed.data.contextualization } : {}),
     ...(parsed.data.teacherId !== undefined ? { teacherId: parsed.data.teacherId } : {}),
     ...(parsed.data.requesterKind !== undefined ? { requesterKind: parsed.data.requesterKind } : {}),
-    ...(nextStatus === "resuelto" ? { resolvedAt: new Date() } : {}),
-    updatedAt: new Date(),
+    ...milestones,
+    updatedAt: now,
   }).where(eq(incidents.id, id)).returning();
 
   await db.insert(incidentHistory).values({
@@ -227,14 +236,39 @@ r.patch("/:id", requirePermission("incidents:write"), asyncHandler(async (req, r
       status: current.status, assignedTo: current.assignedTo, solution: current.solution,
       categoryLabel: current.categoryLabel, contextualization: current.contextualization, teacherId: current.teacherId,
       requesterKind: current.requesterKind,
+      firstResponseAt: current.firstResponseAt, attentionStartedAt: current.attentionStartedAt,
+      resolvedAt: current.resolvedAt, closedAt: current.closedAt,
     },
     newValue: {
       status: updated.status, assignedTo: updated.assignedTo, solution: updated.solution,
       categoryLabel: updated.categoryLabel, contextualization: updated.contextualization, teacherId: updated.teacherId,
       requesterKind: updated.requesterKind,
+      firstResponseAt: updated.firstResponseAt, attentionStartedAt: updated.attentionStartedAt,
+      resolvedAt: updated.resolvedAt, closedAt: updated.closedAt,
     },
     notes: "Cambio registrado desde la gestión de incidencias.",
   });
+
+  // Los eventos de tiempo son auditoría de hitos; no sustituyen al historial.
+  if (nextStatus && nextStatus !== current.status) {
+    await db.insert(incidentTimeEvents).values({
+      incidentId: id,
+      eventType: statusEventType(current.status, nextStatus),
+      occurredAt: now,
+      actorId: req.user!.id,
+      fromStatus: current.status,
+      toStatus: nextStatus,
+    });
+  }
+  if (parsed.data.assignedTo !== undefined && parsed.data.assignedTo !== current.assignedTo) {
+    await db.insert(incidentTimeEvents).values({
+      incidentId: id,
+      eventType: "asignacion",
+      occurredAt: now,
+      actorId: req.user!.id,
+      metadata: { from: current.assignedTo, to: parsed.data.assignedTo },
+    });
+  }
   await audit(req, "incident_updated", "incidents", id, { from: current.status, to: updated.status });
   return ok(res, { ...updated, contextOrigin: originFrom(updated.confidenceExplanation) });
 }));
@@ -259,6 +293,11 @@ r.post("/:id/responses", requirePermission("incidents:write"), asyncHandler(asyn
       responseTime: new Intl.DateTimeFormat("en-GB", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit" }).format(now),
       associationConfidence: "alta", isUncertain: false,
     }).returning();
+    // La primera respuesta fija el hito; las siguientes no lo sobrescriben.
+    const firstResponse = firstResponseMilestone(incident, now);
+    if (firstResponse.firstResponseAt) {
+      await tx.update(incidents).set(firstResponse).where(eq(incidents.id, incidentId));
+    }
     await tx.insert(incidentHistory).values({ incidentId, actorId: req.user!.id, action: "respuesta_registrada", newValue: { type: parsed.data.type } });
     return response;
   });
