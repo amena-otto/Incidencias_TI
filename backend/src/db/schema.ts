@@ -5,6 +5,14 @@ export const requestType = pgEnum("request_type", ["ti","asistencia","operacione
 export const incidentStatus = pgEnum("incident_status", ["pendiente","en_atencion","resuelto","cerrado","descartado"]);
 export const messageType = pgEnum("message_type", ["reporte","respuesta","seguimiento","confirmacion","otro"]);
 export const profileRole = pgEnum("profile_role", ["admin","tecnico","consulta"]);
+/** Tipo de solicitante de una incidencia; complementa el catálogo docente. */
+export const requesterKindEnum = pgEnum("requester_kind", ["docente","estudiante","otra_area","ti","desconocido"]);
+/** Origen formal del registro, independiente del canal de entrada. */
+export const incidentOriginEnum = pgEnum("incident_origin", ["importacion","manual","api"]);
+/** Hitos de tiempo para trazabilidad y métricas de atención. */
+export const incidentTimeEventTypeEnum = pgEnum("incident_time_event_type", [
+ "creacion","asignacion","inicio","pausa","reanudacion","resolucion","cierre","reapertura","nota"
+]);
 export const profiles = pgTable("profiles", {
  id:uuid("id").defaultRandom().primaryKey(), authUserId:varchar("auth_user_id",{length:180}).unique(),
  fullName:varchar("full_name",{length:180}).notNull(), email:varchar("email",{length:254}).notNull().unique(),
@@ -62,6 +70,19 @@ export const teacherPhones = pgTable("teacher_phones", {
  activePhoneUnique:uniqueIndex("teacher_phones_active_number_uq").on(t.normalizedNumber).where(sql`${t.active} = true`),
  activePrimaryUnique:uniqueIndex("teacher_phones_active_primary_uq").on(t.teacherId).where(sql`${t.active} = true AND ${t.isPrimary} = true`),
 }));
+/** Catálogo de estudiantes; independiente de docentes para reportes y vínculos. */
+export const students = pgTable("students", {
+ id:uuid("id").defaultRandom().primaryKey(), fullName:varchar("full_name",{length:180}).notNull(),
+ normalizedName:varchar("normalized_name",{length:180}).notNull(), email:varchar("email",{length:254}),
+ code:varchar("code",{length:40}), active:boolean("active").notNull().default(true),
+ createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull(),
+ updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull()
+},t=>({
+ nameIdx:index("students_name_idx").on(t.normalizedName),
+ emailIdx:index("students_email_idx").on(t.email),
+ codeUnique:uniqueIndex("students_code_uq").on(t.code),
+ activeIdx:index("students_active_idx").on(t.active),
+}));
 export const categories = pgTable("categories", {
  id:uuid("id").defaultRandom().primaryKey(), name:varchar("name",{length:120}).notNull().unique(),
  group:requestType("group").notNull().default("otros"), description:text("description"),
@@ -91,8 +112,12 @@ export const incidents = pgTable("incidents", {
  conversationKey:varchar("conversation_key",{length:255}), confidenceLevel:varchar("confidence_level",{length:10}),
  confidenceExplanation:text("confidence_explanation"), suggestedStatus:varchar("suggested_status",{length:30}),
  solution:text("solution"), teacherMatch:jsonb("teacher_match"),
- messagePosition:integer("message_position")
-},t=>({dateIdx:index("incidents_date_idx").on(t.incidentDate),teacherIdx:index("incidents_teacher_idx").on(t.teacherId),categoryIdx:index("incidents_category_idx").on(t.categoryId),statusIdx:index("incidents_status_idx").on(t.status),importIdx:index("incidents_import_idx").on(t.importId),messageHashUnique:uniqueIndex("incidents_message_hash_uq").on(t.messageHash),normalizedIdx:index("incidents_normalized_message_idx").on(t.normalizedMessage),requesterIdx:index("incidents_requester_idx").on(t.requesterName),assignedIdx:index("incidents_assigned_idx").on(t.assignedTo)}));
+ messagePosition:integer("message_position"),
+ requesterKind:requesterKindEnum("requester_kind"), origin:incidentOriginEnum("origin").notNull().default("importacion"),
+ firstResponseAt:timestamp("first_response_at",{withTimezone:true}),
+ attentionStartedAt:timestamp("attention_started_at",{withTimezone:true}),
+ closedAt:timestamp("closed_at",{withTimezone:true})
+},t=>({dateIdx:index("incidents_date_idx").on(t.incidentDate),teacherIdx:index("incidents_teacher_idx").on(t.teacherId),categoryIdx:index("incidents_category_idx").on(t.categoryId),statusIdx:index("incidents_status_idx").on(t.status),importIdx:index("incidents_import_idx").on(t.importId),messageHashUnique:uniqueIndex("incidents_message_hash_uq").on(t.messageHash),normalizedIdx:index("incidents_normalized_message_idx").on(t.normalizedMessage),requesterIdx:index("incidents_requester_idx").on(t.requesterName),assignedIdx:index("incidents_assigned_idx").on(t.assignedTo),statusDateIdx:index("incidents_status_date_idx").on(t.status,t.incidentDate),requestTypeDateIdx:index("incidents_request_type_date_idx").on(t.requestType,t.incidentDate),resolvedIdx:index("incidents_resolved_idx").on(t.resolvedAt)}));
 export const incidentMessages = pgTable("incident_messages", {
  id:uuid("id").defaultRandom().primaryKey(), incidentId:uuid("incident_id").notNull().references(()=>incidents.id,{onDelete:"cascade"}),
  senderName:varchar("sender_name",{length:180}).notNull(), messageText:text("message_text").notNull(),
@@ -117,6 +142,47 @@ export const incidentHistory = pgTable("incident_history", {
  previousValue:jsonb("previous_value"), newValue:jsonb("new_value"), notes:text("notes"),
  createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
 },t=>({incidentIdx:index("incident_history_incident_idx").on(t.incidentId)}));
+
+/** Vínculo explícito entre incidencias y estudiantes (un reporte puede agrupar varios). */
+export const incidentStudents = pgTable("incident_students", {
+ id:uuid("id").defaultRandom().primaryKey(),
+ incidentId:uuid("incident_id").notNull().references(()=>incidents.id,{onDelete:"cascade"}),
+ studentId:uuid("student_id").notNull().references(()=>students.id,{onDelete:"cascade"}),
+ isRequester:boolean("is_requester").notNull().default(true),
+ createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
+},t=>({
+ incidentStudentUnique:uniqueIndex("incident_students_unique").on(t.incidentId,t.studentId),
+ incidentIdx:index("incident_students_incident_idx").on(t.incidentId),
+ studentIdx:index("incident_students_student_idx").on(t.studentId),
+}));
+
+/** Hitos de tiempo auditables, separados del historial genérico de cambios. */
+export const incidentTimeEvents = pgTable("incident_time_events", {
+ id:uuid("id").defaultRandom().primaryKey(),
+ incidentId:uuid("incident_id").notNull().references(()=>incidents.id,{onDelete:"cascade"}),
+ eventType:incidentTimeEventTypeEnum("event_type").notNull(),
+ occurredAt:timestamp("occurred_at",{withTimezone:true}).notNull(),
+ actorId:uuid("actor_id").references(()=>profiles.id,{onDelete:"set null"}),
+ fromStatus:incidentStatus("from_status"), toStatus:incidentStatus("to_status"),
+ note:text("note"), metadata:jsonb("metadata"),
+ createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
+},t=>({
+ incidentTimeIdx:index("incident_time_events_incident_idx").on(t.incidentId,t.occurredAt),
+ typeIdx:index("incident_time_events_type_idx").on(t.eventType),
+}));
+
+/** Correcciones de un hito o campo, con motivo y actor para auditoría. */
+export const incidentCorrections = pgTable("incident_corrections", {
+ id:uuid("id").defaultRandom().primaryKey(),
+ incidentId:uuid("incident_id").notNull().references(()=>incidents.id,{onDelete:"cascade"}),
+ timeEventId:uuid("time_event_id").references(()=>incidentTimeEvents.id,{onDelete:"set null"}),
+ field:varchar("field",{length:80}).notNull(), previousValue:jsonb("previous_value"), newValue:jsonb("new_value"),
+ reason:text("reason").notNull().default(""), actorId:uuid("actor_id").references(()=>profiles.id,{onDelete:"set null"}),
+ createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
+},t=>({
+ incidentIdx:index("incident_corrections_incident_idx").on(t.incidentId,t.createdAt),
+ eventIdx:index("incident_corrections_event_idx").on(t.timeEventId),
+}));
 
 /**
  * V4: diccionario, retroalimentación y versiones. Las tablas sólo existen
