@@ -8,8 +8,8 @@ import type { Role } from "../db/schema.types.js";
 import { getSession } from "./session.js";
 
 export const permissions: Record<Role, string[]> = {
-  admin: ["import", "incidents:write", "incidents:read", "teachers:write", "categories:write", "reports:read", "users:write", "config:write", "history:read"],
-  tecnico: ["import", "incidents:write", "incidents:read", "reports:read", "history:read"],
+  admin: ["import", "incidents:write", "incidents:read", "teachers:write", "students:write", "students:read", "categories:write", "reports:read", "users:write", "config:write", "history:read"],
+  tecnico: ["import", "incidents:write", "incidents:read", "students:read", "reports:read", "history:read"],
   consulta: ["incidents:read", "reports:read"],
 };
 

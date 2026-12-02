@@ -6,6 +6,34 @@ Las versiones se ordenan de más reciente a más antigua. Un estado «en desarro
 
 ---
 
+## [Fase 3 · estudiantes y trazabilidad en la API] — 2026-12-02 — en desarrollo
+
+**Rama:** `feat/smartdesk-2.0-fase3`. Requiere la migración `0005` para operar contra una base real.
+
+### Añadidos
+
+- Catálogo de estudiantes: `GET/POST /api/students` y `GET/PATCH /api/students/:id`, con búsqueda, paginación, estado activo y validación de códigos duplicados.
+- Permisos `students:read` (admin y técnico) y `students:write` (admin).
+- Tipo de solicitante (`requesterKind`) derivado del rol del clasificador V4, sin modificarlo, y origen formal (`origin`).
+- Filtros de incidencias por `requesterKind`, `origin` y `studentId`; los campos se devuelven en el listado.
+- Detalle de incidencia con estudiantes vinculados (`students`).
+- Vínculo N:M mediante `POST /api/incidents/:id/students` y `DELETE /api/incidents/:id/students/:studentId`.
+- `PATCH /api/incidents/:id` acepta `requesterKind` y lo audita en el historial.
+- Importación: cada candidato incluye `requesterKind`; la incidencia se persiste con `origin: "importacion"` y el historial registra ambos campos.
+
+### Cambios importantes
+
+- El clasificador, sus reglas, diccionarios, umbrales y contratos de resultado no cambian.
+- La tabla de seis columnas se mantiene intacta.
+- Las rutas nuevas requieren la migración `0005_students_and_traceability`, aún **no aplicada en Neon**.
+
+### Resultado de pruebas
+
+- `typecheck` y `build` correctos; 96/96 pruebas backend (incluye mapeo rol → tipo de solicitante).
+- `eval:v4` sin cambios frente a la línea base (V4 P/R/F1 0.9286; asociación V4 1; fidelidad/origen 0.6667).
+
+---
+
 ## [Fase 2 · esquema aditivo de estudiantes y trazabilidad] — 2026-12-02 — en desarrollo
 
 **Rama:** `feat/smartdesk-2.0-fase2`. Migración no aplicada.
