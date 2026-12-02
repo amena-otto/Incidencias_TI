@@ -37,9 +37,9 @@ describe("Teléfonos de WhatsApp", () => {
         { id: "teacher-2", fullName: "Luis Díaz", normalizedName: "luis diaz" },
       ],
       teacherPhones: [{ teacherId: "teacher-2", normalizedNumber: "+51987654321" }],
-      tiAliases: ["923 977 337"],
+      tiAliases: ["900 000 001"],
     });
-    assert.equal(identifySender("923 977 337", catalog).role, "ti");
+    assert.equal(identifySender("900 000 001", catalog).role, "ti");
     assert.equal(identifySender("51987654321", catalog).teacherId, "teacher-2");
   });
 

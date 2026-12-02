@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { classifyWithCatalog, GENERIC_SUPPORT_DISPLAY } from "../src/classifier/v4/pipeline.js";
@@ -8,7 +9,14 @@ import { CLASSIFIER_VERSION, CONTEXT_WINDOW_MINUTES } from "../src/classifier/v4
 import { normalize } from "../src/lib/text.js";
 import { isAnnouncement, isOutOfScopeSubject } from "../src/classifier/message-kind.js";
 import { parseConversation } from "../src/importer/whatsapp.js";
+import { env } from "../src/config/env.js";
 import type { Candidate } from "../src/classifier/rules.js";
+
+/** Lista de alias desde variables de entorno (coma, punto y coma o salto de línea). */
+function envAliases(value: string | undefined): string[] {
+  if (!value) return [];
+  return value.split(/[,\n;]/).map((item) => item.trim()).filter(Boolean);
+}
 
 /**
  * Evaluación de noviembre contra el Excel institucional (60 filas).
@@ -209,6 +217,8 @@ function main(): void {
       fullName: name,
       normalizedName: normalize(name),
     })),
+    tiAliases: envAliases(env.TI_STAFF_ALIASES),
+    otherAreaAliases: envAliases(env.OTHER_AREA_ALIASES),
   });
   const identities = identifyMessages(parsed.messages, senderCatalog);
   const tiStaffNames = tiStaffNameSet(senderCatalog);

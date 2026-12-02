@@ -29,6 +29,7 @@ Las versiones se ordenan de más reciente a más antigua. Un estado «en desarro
 - Se generó `backend/drizzle/0004_teacher_phones_and_response_decisions.sql` y su snapshot. **No se aplicó en Neon.**
 - No se confirmaron importaciones reales, no se ejecutó `db:push` y no se hizo merge a `main`.
 - La asociación de remitente desconocido en una previsualización es temporal. Sólo el administrador puede pedir que su teléfono se agregue al catálogo al confirmar la importación.
+- El catálogo de personal TI y otras áreas ya no incluye nombres ni teléfonos en el código: se configura con `TI_STAFF_ALIASES`, `OTHER_AREA_ALIASES` o el setting `sender_catalog`. Las pruebas usan alias sintéticos.
 - La comparación de noviembre es de sólo lectura y no modifica registros históricos.
 
 ### Evaluación de `noviembre.txt`

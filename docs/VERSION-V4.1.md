@@ -18,6 +18,7 @@ El estado de cada mejora se refiere al **árbol de trabajo actual**, no a un lan
 | --- | --- | --- |
 | Identificación de docentes | Implementada en la base V4.1 | Matching exacto y por alias en `backend/src/teachers`; coincidencias dudosas nunca automáticas. |
 | Identificación del personal TI | Implementada en la base V4.1 | `isStaffSender` y `tiStaffNames` en `backend/src/classifier/message-kind.ts` y `v4/conversation.ts`. |
+| Catálogo de remitentes | Configurable, sin datos en código | Alias de personal TI y otras áreas desde `TI_STAFF_ALIASES`, `OTHER_AREA_ALIASES` o el setting `sender_catalog`; no se versionan nombres ni teléfonos. |
 | Exclusión de comunicados | Implementada y reforzada | Filtros de `scope.ts` y señal de solicitud/problema en `detector.ts`; los comunicados no generan candidato. |
 | Exclusión de materiales y asuntos ajenos a TI | Implementada y reforzada | Negativos del diccionario y perfil TI: materiales, biopacks, sillas/mesas, limpieza, apertura no técnica y logística administrativa. |
 | Respuestas TI usadas como contexto | Mejorada en el árbol actual | `SOLUCION_REAL`, `CONTEXTO_REAL` y `PLANTILLA_GENERICA`; autor TI, evidencia temática/ubicación y ventana automática de 10 minutos. |

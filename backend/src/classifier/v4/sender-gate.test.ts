@@ -16,10 +16,20 @@ function teacher(id: string, fullName: string): TeacherRecord {
   return { id, fullName, normalizedName: normalize(fullName) };
 }
 
+/** Alias sintéticos: las pruebas no dependen del catálogo real de la institución. */
+const TEST_TI_ALIASES = [
+  "SOPORTE TI",
+  "+51 900 000 001",
+  "900 000 001",
+  "SOPORTE DOS",
+  "SOPORTE TRES",
+] as const;
+
 function catalog(names: string[] = ["ANA PEREZ", "MARIA LOPEZ"], aliases: AliasRecord[] = []) {
   return buildSenderCatalog({
     teachers: names.map((name, index) => teacher(`t-${index + 1}`, name)),
     aliases,
+    tiAliases: TEST_TI_ALIASES,
   });
 }
 
@@ -46,20 +56,20 @@ describe("Corrección V4.1 · gate de remitente y correspondencia de respuestas"
   it("B. TI nunca genera incidencias; un cambio de red sí contextualiza el reporte docente", () => {
     const candidates = classify([
       "21/11/26 10:00 - ANA PEREZ: No puedo conectarme al internet en el aula 203",
-      "21/11/26 10:03 - OTTO TONSMANN: Se cambió de red",
+      "21/11/26 10:03 - SOPORTE TI: Se cambió de red",
     ]);
     assert.equal(candidates.length, 1);
     assert.equal(candidates[0].requesterName, "ANA PEREZ");
     assert.equal(candidates[0].contextOrigin, "SOLUCION_REAL");
     assert.match(candidates[0].contextualization, /Se cambió de red/);
-    assert.equal(candidates[0].responses[0]?.sender, "OTTO TONSMANN");
-    assert.equal(identifySender("OTTO TONSMANN", catalog()).role, "ti");
+    assert.equal(candidates[0].responses[0]?.sender, "SOPORTE TI");
+    assert.equal(identifySender("SOPORTE TI", catalog()).role, "ti");
   });
 
   it("C. Una promesa futura de TI no acredita resolución", () => {
     const [candidate] = classify([
       "21/11/26 10:00 - ANA PEREZ: No funciona el internet",
-      "21/11/26 10:04 - OTTO TONSMANN: Se regularizará de igual forma",
+      "21/11/26 10:04 - SOPORTE TI: Se regularizará de igual forma",
     ]);
     assert.ok(candidate);
     assert.notEqual(candidate.contextOrigin, "SOLUCION_REAL");
@@ -69,7 +79,7 @@ describe("Corrección V4.1 · gate de remitente y correspondencia de respuestas"
 
   it("D. Un comunicado de programación se descarta aunque mencione laboratorio", () => {
     assert.equal(classify([
-      "21/11/26 10:00 - +51 977 278 918: Se envía programación del laboratorio para mañana",
+      "21/11/26 10:00 - +51 900 000 001: Se envía programación del laboratorio para mañana",
     ]).length, 0);
   });
 
@@ -120,7 +130,7 @@ describe("Corrección V4.1 · gate de remitente y correspondencia de respuestas"
     const candidates = classify([
       "21/11/26 10:00 - ANA PEREZ: No funciona internet en el aula 201",
       "21/11/26 10:01 - MARIA LOPEZ: No funciona internet en el aula 202",
-      "21/11/26 10:02 - OTTO TONSMANN: Se conectó a la red",
+      "21/11/26 10:02 - SOPORTE TI: Se conectó a la red",
     ]);
     assert.equal(candidates.length, 2);
     assert.ok(candidates.every((candidate) => candidate.responses.length === 0));
@@ -141,7 +151,7 @@ describe("Corrección V4.1 · gate de remitente y correspondencia de respuestas"
 
   it("K. Una respuesta anterior al reporte no se vincula", () => {
     const [candidate] = classify([
-      "21/11/26 09:58 - OTTO TONSMANN: Se conectó a la red del aula 203",
+      "21/11/26 09:58 - SOPORTE TI: Se conectó a la red del aula 203",
       "21/11/26 10:00 - ANA PEREZ: No funciona internet en el aula 203",
     ]);
     assert.ok(candidate);
@@ -152,7 +162,7 @@ describe("Corrección V4.1 · gate de remitente y correspondencia de respuestas"
   it("L. Una respuesta después de 10 minutos no se vincula", () => {
     const [candidate] = classify([
       "21/11/26 10:00 - ANA PEREZ: No funciona internet en el aula 203",
-      "21/11/26 10:11 - OTTO TONSMANN: Se conectó a la red del aula 203",
+      "21/11/26 10:11 - SOPORTE TI: Se conectó a la red del aula 203",
     ]);
     assert.ok(candidate);
     assert.equal(candidate.responses.length, 0);
@@ -179,18 +189,17 @@ describe("Corrección V4.1 · gate de remitente y correspondencia de respuestas"
   it("N. Una respuesta TI enviada con variante telefónica también contextualiza", () => {
     const [candidate] = classify([
       "21/11/26 10:00 - ANA PEREZ: No funciona internet en el aula 203",
-      "21/11/26 10:03 - 923977337: Se conectó a la red",
+      "21/11/26 10:03 - 900000001: Se conectó a la red",
     ]);
     assert.ok(candidate);
-    assert.equal(candidate.responses[0]?.sender, "923977337");
+    assert.equal(candidate.responses[0]?.sender, "900000001");
     assert.equal(candidate.contextOrigin, "SOLUCION_REAL");
   });
 
   it("Los alias TI configurados se reconocen por nombre completo, teléfono y variantes normalizadas", () => {
     const senderCatalog = catalog();
     for (const alias of [
-      "OTTO TONSMANN", "+51 923 977 337", "923977337", "+51 977 278 918",
-      "977278918", "Abel Sistemas", "Roger Mori Curwen",
+      "SOPORTE TI", "+51 900 000 001", "900000001", "SOPORTE DOS", "SOPORTE TRES",
     ]) {
       assert.equal(identifySender(alias, senderCatalog).role, "ti", alias);
     }

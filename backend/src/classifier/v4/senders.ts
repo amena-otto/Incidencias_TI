@@ -28,25 +28,12 @@ export type SenderCatalog = {
   otherAreaAliases: readonly string[];
 };
 
-/** Alias TI verificados en la conversación institucional y configurables por settings/env. */
-export const DEFAULT_TI_ALIASES = [
-  "OTTO TONSMANN",
-  "+51 923 977 337",
-  "923 977 337",
-  "+51 977 278 918",
-  "977 278 918",
-  "Abel Sistemas",
-  "Roger Mori Curwen",
-] as const;
-
-/** Otras áreas observadas como emisores de comunicados; ampliables por settings/env. */
-export const DEFAULT_OTHER_AREA_ALIASES = [
-  "Elga Vite",
-  "+51 969 917 711",
-  "969 917 711",
-  "Área de Tópico",
-  "Zarina Vite Jimenez",
-] as const;
+/**
+ * Los alias institucionales (personal TI y otras áreas) NO se versionan: se
+ * cargan desde el setting `sender_catalog` o desde las variables de entorno
+ * `TI_STAFF_ALIASES` y `OTHER_AREA_ALIASES`. Así el código no expone nombres ni
+ * teléfonos personales y cada despliegue usa su propio catálogo.
+ */
 
 function phoneKey(value: string): string | null {
   const trimmed = value.trim();
@@ -60,7 +47,7 @@ function phoneKey(value: string): string | null {
 
 /**
  * Clave estricta: nombre completo normalizado o teléfono nacional. Nunca busca
- * tokens sueltos, para que "Julio Otto" no se confunda con "OTTO TONSMANN".
+ * tokens sueltos, para que un nombre parcial no se confunda con el alias completo.
  */
 export function senderKey(value: string): string {
   const phone = phoneKey(value);
@@ -83,8 +70,8 @@ export function buildSenderCatalog(input: {
     teachers: input.teachers ?? [],
     aliases: input.aliases ?? [],
     teacherPhones: input.teacherPhones ?? [],
-    tiAliases: [...new Set([...DEFAULT_TI_ALIASES, ...(input.tiAliases ?? [])])],
-    otherAreaAliases: [...new Set([...DEFAULT_OTHER_AREA_ALIASES, ...(input.otherAreaAliases ?? [])])],
+    tiAliases: [...new Set(input.tiAliases ?? [])],
+    otherAreaAliases: [...new Set(input.otherAreaAliases ?? [])],
   };
 }
 

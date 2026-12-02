@@ -3,7 +3,6 @@ import { db } from "../db/client.js";
 import { settings } from "../db/schema.js";
 import { env } from "../config/env.js";
 import { normalizeScopeConfig } from "../classifier/v4/scope.js";
-import { DEFAULT_OTHER_AREA_ALIASES, DEFAULT_TI_ALIASES } from "../classifier/v4/senders.js";
 import type { ScopeConfig } from "../classifier/v4/types.js";
 
 /** Ventana de correlación configurable desde la base de datos. */
@@ -69,8 +68,8 @@ function unique(values: string[]): string[] {
 
 /**
  * Alias de remitentes configurables sin migraciones: se leen del setting
- * `sender_catalog` (JSON) y se complementan con variables de entorno. Los
- * alias verificados por defecto siempre quedan incluidos.
+ * `sender_catalog` (JSON) y de las variables de entorno. No hay alias por
+ * defecto en el código: el catálogo institucional es dato de configuración.
  */
 export async function getSenderCatalogConfig(): Promise<SenderCatalogConfig> {
   const value = await readSetting("sender_catalog");
@@ -84,14 +83,12 @@ export async function getSenderCatalogConfig(): Promise<SenderCatalogConfig> {
   }
   return {
     tiAliases: unique([
-      ...DEFAULT_TI_ALIASES,
-      ...aliasList(stored.tiAliases),
       ...aliasList(env.TI_STAFF_ALIASES),
+      ...aliasList(stored.tiAliases),
     ]),
     otherAreaAliases: unique([
-      ...DEFAULT_OTHER_AREA_ALIASES,
-      ...aliasList(stored.otherAreaAliases),
       ...aliasList(env.OTHER_AREA_ALIASES),
+      ...aliasList(stored.otherAreaAliases),
     ]),
   };
 }
