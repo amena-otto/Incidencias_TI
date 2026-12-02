@@ -6,6 +6,34 @@ Las versiones se ordenan de más reciente a más antigua. Un estado «en desarro
 
 ---
 
+## [Fase 2 · esquema aditivo de estudiantes y trazabilidad] — 2026-12-02 — en desarrollo
+
+**Rama:** `feat/smartdesk-2.0-fase2`. Migración no aplicada.
+
+### Añadidos
+
+- `students`: catálogo de estudiantes independiente del de docentes.
+- `incident_students`: vínculo N:M entre incidencias y estudiantes, con marca de solicitante.
+- `incident_time_events`: hitos auditables de atención (creación, asignación, inicio, pausa, resolución, cierre, reapertura, nota).
+- `incident_corrections`: correcciones de campos o hitos con valor anterior/nuevo, motivo y actor.
+- `incidents.requester_kind` y `incidents.origin`: tipo de solicitante y origen formal del registro.
+- Tiempos explícitos (`first_response_at`, `attention_started_at`, `closed_at`) e índices para filtros y reportes.
+
+### Migración y límites
+
+- Migración `0005_students_and_traceability` generada con Drizzle y **no aplicada en Neon**.
+- Rollback versionado en `backend/drizzle/rollback/0005_students_and_traceability.down.sql`.
+- Procedimiento y reglas en `docs/MIGRATIONS.md`.
+- Sin cambios en el clasificador, en los contratos de resultados ni en la tabla de seis columnas.
+
+### Resultado de pruebas
+
+- `typecheck` y `build` correctos; 93/93 pruebas backend.
+- `db:generate` sin cambios pendientes (snapshot sincronizado).
+- `eval:v4` idéntico a la línea base (P/R/F1 0.9286).
+
+---
+
 ## [V4.1 · contextualización y teléfonos] — 2026-12-01 — en desarrollo
 
 **Rama:** `feat/v4.1-clasificacion`. Se conservaron los cambios locales preexistentes.
