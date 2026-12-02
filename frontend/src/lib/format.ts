@@ -35,6 +35,22 @@ export function formatDate(value: string | null | undefined): string {
   }).format(date);
 }
 
+/** Duración legible entre dos marcas ISO; devuelve "—" si faltan o son inválidas. */
+export function formatDuration(from: string | null | undefined, to: string | null | undefined): string {
+  if (!from || !to) return "—";
+  const start = new Date(from).getTime();
+  const end = new Date(to).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return "—";
+  const minutes = Math.round((end - start) / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const restMinutes = minutes % 60;
+  if (hours < 24) return restMinutes ? `${hours} h ${restMinutes} min` : `${hours} h`;
+  const days = Math.floor(hours / 24);
+  const restHours = hours % 24;
+  return restHours ? `${days} d ${restHours} h` : `${days} d`;
+}
+
 export function truncate(value: string, max = 140): string {
   return value.length > max ? `${value.slice(0, max)}…` : value;
 }

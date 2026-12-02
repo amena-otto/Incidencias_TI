@@ -43,6 +43,18 @@ El roadmap se reorganiza para reflejar el estado real de la versión candidata. 
 25. Pruebas E2E de navegador con Playwright o Cypress.
 26. Reportes programados diarios/semanales con distribución controlada.
 
+## SmartDesk 2.0 · modernización por fases (entregada en código)
+
+Pila de PRs #8–#12, cada fase con pruebas, comparación con línea base y documentación. Sin cambios en el clasificador.
+
+- **Fase 1** — remitentes configurables desde settings/entorno; alias institucionales y PII fuera del código.
+- **Fase 2** — migración aditiva `0005`: estudiantes, vínculos, hitos de tiempo, correcciones y trazabilidad.
+- **Fase 3** — API de estudiantes, vínculos con incidencias, tipo de solicitante/origen y filtros.
+- **Fase 4** — interfaz de estudiantes, badges de trazabilidad y panel de vínculos en el detalle.
+- **Fase 5** — hitos de atención: inicio de atención, primera respuesta, resolución y cierre.
+
+Estado verificado: backend **100/100** y frontend **37/37**; `eval:v4` sin cambios (P/R/F1 0.9286). Las migraciones `0003`–`0005` siguen **pendientes de aplicación autorizada** en Neon, por lo que los bloqueantes de lanzamiento (puntos 15–20) continúan vigentes.
+
 ## Decisiones de alcance
 
 - No se migra a otra base de datos.
