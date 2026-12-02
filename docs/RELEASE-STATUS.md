@@ -42,3 +42,7 @@ El informe final de 20 puntos sólo se emitirá cuando:
 5. el punto 20 quede sin bloqueantes.
 
 Hasta entonces, TI SmartDesk es **versión candidata verificada localmente**, no lanzamiento final.
+
+## SmartDesk 2.0 · modernización
+
+La modernización por fases (#8–#12) está entregada en código con CI en verde: remitentes configurables, esquema aditivo `0005`, API e interfaz de estudiantes, trazabilidad e hitos de atención. No aplica migraciones por sí misma: `0003`, `0004` y `0005` continúan pendientes de autorización y backup, de modo que los puntos 15–20 de este estado siguen abiertos.
