@@ -32,7 +32,7 @@ function evidenceOf(report: Msg, links: MessageLink[]): Contextualization["evide
 }
 
 /**
- * Prioridad: solución real → plantilla del catálogo → revisión manual.
+ * Prioridad: solución real → contexto real → plantilla genérica → revisión manual.
  * Una plantilla jamás se considera prueba de resolución.
  */
 export function contextualize(
@@ -76,19 +76,18 @@ export function contextualize(
     };
   }
 
-  // Una acción técnica concreta (reconectar, reinstalar, configurar…) es contexto
-  // real, aunque no afirme resolución: se registra como SOLUCION_REAL sin acreditar
-  // que el incidente quedó resuelto.
-  if (analysis.technicalAction) {
-    const action = analysis.technicalAction;
-    facts.push(`Acción técnica de ${action.sender} (${action.date} ${action.time}): «${clean(action.text, 180)}».`);
+  // Diagnósticos, instrucciones y acciones sin confirmación son contexto, no solución.
+  const contextualResponse = analysis.technicalAction ?? analysis.contextualResponse;
+  if (contextualResponse) {
+    const action = contextualResponse;
+    facts.push(`Contexto de ${action.sender} (${action.date} ${action.time}): «${clean(action.text, 180)}».`);
     return {
       text: action.text.replace(/\s+/g, " ").trim(),
-      origin: "SOLUCION_REAL",
+      origin: "CONTEXTO_REAL",
       templateKey: null,
       resolved: false,
       facts,
-      inferences: ["Se registró una acción técnica concreta, pero no una solución explícita."],
+      inferences: ["Se registró un diagnóstico, seguimiento o acción técnica sin confirmar que el problema quedó resuelto."],
       evidence: evidenceOf(report, [action]),
       verifiedDates: verifiedDates && ordered,
       explanation: `Acción técnica concreta detectada. ${analysis.explanation}`,

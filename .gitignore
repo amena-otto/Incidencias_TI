@@ -8,6 +8,7 @@ dist
 # Datos institucionales e informes locales: nunca versionar
 noviembre.txt
 backend/reports/noviembre-eval.json
+backend/reports/noviembre-correccion.json
 backend/reports/excel-noviembre-reference.csv
 backend/reports/_diag-*.txt
 backend/reports/diag-out.txt

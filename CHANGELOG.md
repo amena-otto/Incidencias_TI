@@ -6,6 +6,45 @@ Las versiones se ordenan de más reciente a más antigua. Un estado «en desarro
 
 ---
 
+## [V4.1 · contextualización y teléfonos] — 2026-12-01 — en desarrollo
+
+**Rama:** `feat/v4.1-clasificacion`. Se conservaron los cambios locales preexistentes.
+
+### Añadidos
+
+- Tres orígenes diferenciados en las contextualizaciones: `SOLUCION_REAL`, `CONTEXTO_REAL` y `PLANTILLA_GENERICA`. Diagnósticos, instrucciones y promesas pueden ser contexto real sin marcar la incidencia resuelta; acuses breves no aportan contexto.
+- Sección **Respuestas sin vincular** en la previsualización, con remitente, fecha, hora, texto, incidencias relacionadas, motivo y decisión manual reversible antes de confirmar.
+- Identificación exacta de docentes por teléfono activo, previa a la coincidencia por nombre/alias; los remitentes desconocidos pueden vincularse sólo para el análisis actual. El alta permanente de un teléfono desde esa revisión queda pendiente hasta la confirmación administrativa de la importación.
+- Catálogo relacional `teacher_phones`: varios números, principal/secundario, activo/histórico, formato E.164, historial conservado al editar y unicidad de número activo. La sección de teléfonos está restringida a administradores; la auditoría no registra el número.
+- Registro de la fuente humana/automática de las respuestas vinculadas y sus decisiones en el historial de la incidencia.
+
+### Corregidos
+
+- La correlación automática exige remitente TI reconocido, respuesta posterior dentro de 10 minutos y evidencia temática, ubicación o seguimiento inmediato; respuestas ambiguas entre incidencias simultáneas quedan pendientes.
+- El teléfono de un docente identificado no se publica como nombre en reportes: se conserva el remitente original en el mensaje de evidencia y la incidencia utiliza el nombre del catálogo.
+- Las respuestas manuales se guardan sólo si la incidencia queda seleccionada; una respuesta no se duplica entre incidencias.
+
+### Migración y límites
+
+- Se generó `backend/drizzle/0004_teacher_phones_and_response_decisions.sql` y su snapshot. **No se aplicó en Neon.**
+- No se confirmaron importaciones reales, no se ejecutó `db:push` y no se hizo merge a `main`.
+- La asociación de remitente desconocido en una previsualización es temporal. Sólo el administrador puede pedir que su teléfono se agregue al catálogo al confirmar la importación.
+- La comparación de noviembre es de sólo lectura y no modifica registros históricos.
+
+### Evaluación de `noviembre.txt`
+
+60 filas de referencia y 591 mensajes; 73 candidatos en el informe base frente a 48 ahora; 46 coincidencias con las filas que tienen texto; categorías correctas 39/46 (84,8 %); 19 remitentes docentes identificados (260 mensajes), 13 remitentes pendientes (59 mensajes); 248 respuestas TI, 7 vinculadas automáticamente y 241 sin asociar; 7 soluciones reales, 0 contextos reales, 38 plantillas y 3 revisiones manuales.
+
+### Resultado de validación
+
+| Comando | Resultado |
+| --- | --- |
+| Backend `npm run typecheck` / `npm test` / `npm run build` | ✅ 93/93 pruebas; build correcto |
+| Frontend `npm run typecheck` / `npm test` / `npm run build` | ✅ 30/30 pruebas; build correcto |
+| `backend npm run eval:noviembre` | ✅ Sólo lectura; métricas arriba |
+
+---
+
 ## [CI · Node 24] — 2026-12-01 — commit `fcd135a`
 
 **Rama:** `feat/v4.1-clasificacion` (PR #6).

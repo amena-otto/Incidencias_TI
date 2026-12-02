@@ -3,6 +3,7 @@ import { db } from "../db/client.js";
 import { settings } from "../db/schema.js";
 import { env } from "../config/env.js";
 import { normalizeScopeConfig } from "../classifier/v4/scope.js";
+import { DEFAULT_OTHER_AREA_ALIASES, DEFAULT_TI_ALIASES } from "../classifier/v4/senders.js";
 import type { ScopeConfig } from "../classifier/v4/types.js";
 
 /** Ventana de correlación configurable desde la base de datos. */
@@ -46,4 +47,51 @@ export async function getTiScopeConfig(): Promise<ScopeConfig> {
 
 export async function setTiScopeConfig(config: ScopeConfig): Promise<void> {
   await writeSetting("ti_scope_profile", JSON.stringify(config));
+}
+
+export type SenderCatalogConfig = {
+  tiAliases: string[];
+  otherAreaAliases: string[];
+};
+
+function aliasList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim()).filter(Boolean);
+  }
+  if (typeof value !== "string") return [];
+  return value.split(/[,\n;]/).map((item) => item.trim()).filter(Boolean);
+}
+
+function unique(values: string[]): string[] {
+  return [...new Set(values)];
+}
+
+/**
+ * Alias de remitentes configurables sin migraciones: se leen del setting
+ * `sender_catalog` (JSON) y se complementan con variables de entorno. Los
+ * alias verificados por defecto siempre quedan incluidos.
+ */
+export async function getSenderCatalogConfig(): Promise<SenderCatalogConfig> {
+  const value = await readSetting("sender_catalog");
+  let stored: { tiAliases?: unknown; otherAreaAliases?: unknown } = {};
+  if (value) {
+    try {
+      stored = JSON.parse(value) as typeof stored;
+    } catch {
+      stored = {};
+    }
+  }
+  return {
+    tiAliases: unique([
+      ...DEFAULT_TI_ALIASES,
+      ...aliasList(stored.tiAliases),
+      ...aliasList(env.TI_STAFF_ALIASES),
+    ]),
+    otherAreaAliases: unique([
+      ...DEFAULT_OTHER_AREA_ALIASES,
+      ...aliasList(stored.otherAreaAliases),
+      ...aliasList(env.OTHER_AREA_ALIASES),
+    ]),
+  };
 }

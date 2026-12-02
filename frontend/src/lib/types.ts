@@ -40,6 +40,16 @@ export type Teacher = {
   aliases: string[];
 };
 
+export type TeacherPhone = {
+  id: string;
+  teacherId: string;
+  originalNumber: string;
+  normalizedNumber: string;
+  isPrimary: boolean;
+  active: boolean;
+  createdAt: string;
+};
+
 export type TeacherImportRow = {
   rowNumber: number;
   nombres: string;
@@ -58,7 +68,8 @@ export type InclusionStatus =
   | "atencion_ti"
   | "requiere_revision"
   | "fuera_alcance"
-  | "no_pertinente";
+  | "no_pertinente"
+  | "pendiente_identificacion";
 
 export const INCLUSION_LABELS: Record<InclusionStatus, string> = {
   ti_detectada: "Incidencia TI detectada",
@@ -66,9 +77,10 @@ export const INCLUSION_LABELS: Record<InclusionStatus, string> = {
   requiere_revision: "Requiere revisión",
   fuera_alcance: "Fuera del alcance TI",
   no_pertinente: "Mensaje no pertinente",
+  pendiente_identificacion: "Pendiente de identificación",
 };
 
-export type ContextOrigin = "SOLUCION_REAL" | "PLANTILLA_GENERICA" | "REVISION_MANUAL";
+export type ContextOrigin = "SOLUCION_REAL" | "CONTEXTO_REAL" | "PLANTILLA_GENERICA" | "REVISION_MANUAL";
 
 export type ContextTemplate = {
   key: string;
@@ -108,6 +120,8 @@ export type PreviewCandidate = {
   /** Fragmentos originales agrupados por el motor V4. */
   fragments?: Array<{ id: string; position: number; date: string; time: string; sender: string; text: string }>;
   categoryLabel: string;
+  /** Alias amigable de presentación; no se envía como categoría canónica. */
+  displayCategoryLabel?: string;
   contextualization: string;
   /** Origen del texto: sólo V4; se muestra en revisión de forma discreta. */
   contextOrigin?: ContextOrigin;
@@ -118,6 +132,8 @@ export type PreviewCandidate = {
   ambiguous: boolean;
   suggestedStatus: string;
   responses: Array<{
+    id: string;
+    position: number;
     sender: string;
     text: string;
     date: string;
@@ -126,6 +142,7 @@ export type PreviewCandidate = {
     uncertain: boolean;
     score: number;
     isStaff: boolean;
+    associationSource?: "automatic" | "manual";
   }>;
   teacherId: string | null;
   teacherSuggestion: TeacherSuggestion | null;
@@ -151,6 +168,18 @@ export type ExcludedMessage = {
   reason: string;
 };
 
+export type UnlinkedResponse = {
+  id: string;
+  position: number;
+  date: string;
+  time: string;
+  sender: string;
+  text: string;
+  responseType: "SOLUCION_REAL" | "CONTEXTO_REAL" | null;
+  suggestedCandidates: Array<{ candidateId: string; minutesAfterReport: number }>;
+  reason: string;
+};
+
 export type ImportPreview = {
   token: string;
   sourceName: string;
@@ -160,6 +189,7 @@ export type ImportPreview = {
   conversationKey?: string;
   candidates: PreviewCandidate[];
   excluded: ExcludedMessage[];
+  unlinkedResponses: UnlinkedResponse[];
   excludedReasons: Array<{ status: string; reason: string; count: number }>;
   stats: {
     analyzed: number;
@@ -177,6 +207,12 @@ export type ImportPreview = {
     excludedOutOfScope: number;
     excludedNotRelevant: number;
     excludedDuplicates: number;
+    excludedPendingIdentification?: number;
+    tiResponsesDetected: number;
+    tiResponsesLinkedAutomatically: number;
+    tiResponsesLinkedManually: number;
+    tiResponsesPending: number;
+    tiResponsesUnrelated: number;
   };
   format: string;
   invalidDates: number;
@@ -192,6 +228,10 @@ export type CommitResult = {
   responsesSaved: number;
   importId: string | null;
   duplicateConversation: boolean;
+  responsesLinkedAutomatically?: number;
+  responsesLinkedManually?: number;
+  responsesMarkedUnrelated?: number;
+  responsesPending?: number;
 };
 
 export type IncidentListItem = {

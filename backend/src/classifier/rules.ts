@@ -5,6 +5,7 @@ import { CATEGORY_NAMES, OTHER_CATEGORY, requestTypeFor } from "./categories.js"
 import { detectRole, type MessageRole } from "./message-kind.js";
 import { correlate, type Correlation } from "./context.js";
 import { analyzeTiScope, type ScopeStatus, type TiScope } from "./ti-scope.js";
+import { identifySender, type SenderCatalog } from "./v4/senders.js";
 
 export type Candidate = {
   id: string;
@@ -16,10 +17,12 @@ export type Candidate = {
   /** Fragmentos originales que formaron la solicitud agrupada. */
   fragments?: Array<{ id: string; position: number; date: string; time: string; sender: string; text: string }>;
   categoryLabel: string;
+  /** Etiqueta amigable de sólo lectura; no se persiste ni reemplaza la categoría canónica. */
+  displayCategoryLabel?: string;
   requestType: RequestType;
   contextualization: string;
   /** Trazabilidad del texto de contexto (sólo V4; V3 conserva su contrato). */
-  contextOrigin?: "SOLUCION_REAL" | "PLANTILLA_GENERICA" | "REVISION_MANUAL";
+  contextOrigin?: "SOLUCION_REAL" | "CONTEXTO_REAL" | "PLANTILLA_GENERICA" | "REVISION_MANUAL";
   contextTemplateId?: string | null;
   confidence: Confidence;
   explanation: string;
@@ -231,6 +234,8 @@ export type ClassifyOptions = {
   tiStaffNames?: ReadonlySet<string>;
   windowMinutes?: number;
   conversationKey?: string;
+  /** Catálogo institucional de remitentes. Cuando se entrega, sólo docentes reconocidos generan candidatos. */
+  senderCatalog?: SenderCatalog;
 };
 
 export function classify(messages: Msg[], options: ClassifyOptions = {}): Candidate[] {
@@ -239,6 +244,10 @@ export function classify(messages: Msg[], options: ClassifyOptions = {}): Candid
   const windowMinutes = options.windowMinutes ?? 90;
 
   return messages.flatMap((message, index) => {
+    // Gate de remitente ANTES de clasificar: personal TI, otras áreas y
+    // desconocidos nunca generan incidencias en V3 ni en V4 cuando se aplica
+    // el perfil de importación desde import-service.
+    if (options.senderCatalog && identifySender(message.sender, options.senderCatalog).role !== "docente") return [];
     const result = classifyMessage(message, staffNames);
     if (!result) return [];
 

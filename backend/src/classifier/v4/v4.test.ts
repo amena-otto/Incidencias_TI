@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Msg } from "../../importer/whatsapp.js";
 import { parseChat } from "../../importer/whatsapp.js";
+import { normalize } from "../../lib/text.js";
 import { classifyV4 } from "./adapter.js";
 import { analyzeConversation } from "./conversation.js";
 import { contextualize } from "./contextualizer.js";
@@ -10,6 +11,7 @@ import { detect } from "./detector.js";
 import { groupMessages, isClosing } from "./grouping.js";
 import { normalizeForAnalysis } from "./normalize.js";
 import { analyzeScope, DEFAULT_TI_SCOPE } from "./scope.js";
+import { buildSenderCatalog } from "./senders.js";
 import { marcacionDirection, seedTemplates, selectTemplate } from "./template-seed.js";
 import { templateFeedbackRepository } from "./templates.js";
 import { CLASSIFIER_VERSION, CONTEXT_WINDOW_MINUTES } from "./types.js";
@@ -18,6 +20,12 @@ const dictionary = seedDictionary();
 const catalog = seedTemplates();
 const staff = new Set(["ti soporte"]);
 const conversationOptions = { staffNames: staff, tiStaffNames: staff, windowMinutes: CONTEXT_WINDOW_MINUTES };
+const teacherCatalog = buildSenderCatalog({
+  teachers: [
+    "Profesora Ana", "Otro Docente", "Profesor Miguel", "Profesora Teresa",
+    "Profesor Luis", "Profesora Valeria",
+  ].map((name, index) => ({ id: `t-${index}`, fullName: name, normalizedName: normalize(name) })),
+});
 
 function messages(lines: string[]) {
   return parseChat(lines.join("\n"));
@@ -133,6 +141,71 @@ describe("Clasificador V4 · palabras clave y plantillas", () => {
     assert.equal(analysis.links[0].isTiStaff, true);
   });
 
+  it("clasifica diagnósticos e instrucciones como contexto real, nunca como resolución", () => {
+    const diagnostic = messages([
+      "04/04/26 10:00 - Profesora Ana: El wifi del aula no funciona",
+      "04/04/26 10:02 - TI Soporte: El problema se debe a intermitencia del Wi-Fi",
+    ]);
+    const diagnosticAnalysis = analyzeConversation(diagnostic, 0, conversationOptions);
+    const diagnosticResult = contextualize(diagnostic[0], diagnosticAnalysis, detect(diagnostic[0].text, dictionary)!, catalog);
+    assert.equal(diagnosticResult.origin, "CONTEXTO_REAL");
+    assert.equal(diagnosticResult.resolved, false);
+
+    const instruction = messages([
+      "04/04/26 10:00 - Profesora Ana: No puedo conectarme a internet",
+      "04/04/26 10:01 - TI Soporte: Reinicie su equipo e intente nuevamente",
+    ]);
+    const instructionAnalysis = analyzeConversation(instruction, 0, conversationOptions);
+    const instructionResult = contextualize(instruction[0], instructionAnalysis, detect(instruction[0].text, dictionary)!, catalog);
+    assert.equal(instructionResult.origin, "CONTEXTO_REAL");
+    assert.equal(instructionResult.resolved, false);
+    assert.equal(instructionAnalysis.suggestedStatus, "pendiente");
+  });
+
+  it("mantiene promesas futuras como contexto y excluye acuses breves", () => {
+    const chat = messages([
+      "04/04/26 10:00 - Profesora Ana: No pude marcar mi ingreso",
+      "04/04/26 10:01 - TI Soporte: Se regularizará su marcación",
+    ]);
+    const analysis = analyzeConversation(chat, 0, conversationOptions);
+    const result = contextualize(chat[0], analysis, detect(chat[0].text, dictionary)!, catalog);
+    assert.equal(result.origin, "CONTEXTO_REAL");
+    assert.equal(result.resolved, false);
+    assert.equal(analysis.suggestedStatus, "pendiente");
+    assert.equal(analyzeConversation(messages([
+      "04/04/26 10:00 - Profesora Ana: No tengo internet",
+      "04/04/26 10:01 - TI Soporte: Ok, gracias",
+    ]), 0, conversationOptions).links.length, 0);
+  });
+
+  it("no vincula por proximidad una respuesta de otro tema", () => {
+    const chat = messages([
+      "04/04/26 10:00 - Profesora Ana: No tengo internet en el aula 203",
+      "04/04/26 10:01 - TI Soporte: La impresora del aula 201 ya funciona",
+    ]);
+    assert.equal(analyzeConversation(chat, 0, conversationOptions).links.length, 0);
+  });
+
+  it("deja sin asociación automática una respuesta que compite entre incidencias simultáneas", () => {
+    const chat = messages([
+      "04/04/26 10:00 - Profesora Ana: No tengo internet en el aula 203",
+      "04/04/26 10:01 - Otro Docente: El wifi no funciona en el aula 204",
+      "04/04/26 10:02 - TI Soporte: La red Wi-Fi está intermitente",
+    ]);
+    const analysis = analyzeConversation(chat, 0, { ...conversationOptions, senderCatalog: teacherCatalog });
+    assert.equal(analysis.links.length, 0);
+    assert.equal(analysis.suggestedStatus, "pendiente");
+
+    const sameTeacher = messages([
+      "04/04/26 10:00 - Profesora Ana: No tengo internet en el aula 203",
+      "04/04/26 10:01 - Profesora Ana: El wifi no funciona en el aula 204",
+      "04/04/26 10:02 - TI Soporte: La red Wi-Fi está intermitente",
+    ]);
+    assert.equal(analyzeConversation(sameTeacher, 0, {
+      ...conversationOptions, senderCatalog: teacherCatalog,
+    }).links.length, 0);
+  });
+
   it("no vincula una solución anterior ni una respuesta fuera de ventana", () => {
     const earlier = messages([
       "11/02/26 09:00 - TI Soporte: Ya quedó el proyector del aula 120",
@@ -164,7 +237,7 @@ describe("Clasificador V4 · palabras clave y plantillas", () => {
     assert.equal(result.evidence.at(-1)?.position, 2);
   });
 
-  it("usa plantilla sin afirmar resolución cuando sólo hay atención", () => {
+  it("conserva una indicación futura como contexto sin afirmar resolución", () => {
     const chat = messages([
       "12/05/26 10:00 - Profesora Teresa: La plataforma jaguar no me abre en el aula 210",
       "12/05/26 10:04 - TI Soporte: Voy a revisar el acceso del aula 210",
@@ -173,11 +246,10 @@ describe("Clasificador V4 · palabras clave y plantillas", () => {
     const analysis = analyzeConversation(chat, 0, conversationOptions);
     const result = contextualize(chat[0], analysis, detection, catalog);
     assert.equal(analysis.suggestedStatus, "pendiente");
-    assert.equal(result.origin, "PLANTILLA_GENERICA");
+    assert.equal(result.origin, "CONTEXTO_REAL");
     assert.equal(result.resolved, false);
-    assert.equal(result.templateKey, "software");
-    assert.match(result.text, /plantilla|regularizó|acceso/i);
-    assert.ok(result.inferences.some((item) => /no constituye evidencia/.test(item)));
+    assert.equal(result.templateKey, null);
+    assert.equal(result.text, chat[1].text);
   });
 
   it("marca revisión manual si no hay solución ni plantilla con texto", () => {
@@ -211,7 +283,9 @@ describe("Clasificador V4 · palabras clave y plantillas", () => {
 
   it("devuelve el contrato Candidate con origen y versión, sin duplicados", async () => {
     const chat = messages(["04/11/26 09:05 - Profesora Valeria: Necesito ayuda para conectarme a internet"]);
-    const candidates = await classifyV4(chat, { dictionary, templates: catalog, staffNames: staff, tiStaffNames: staff });
+    const candidates = await classifyV4(chat, {
+      dictionary, templates: catalog, staffNames: staff, tiStaffNames: staff, senderCatalog: teacherCatalog,
+    });
     assert.equal(candidates.length, 1);
     assert.equal(candidates[0].categoryLabel, "TI · Redes e Internet");
     assert.equal(candidates[0].originalMessage, chat[0].text);
@@ -224,7 +298,7 @@ describe("Clasificador V4 · palabras clave y plantillas", () => {
       manualMessage({ id: "mismo-id", position: 1, text: "No tengo internet en el aula" }),
       manualMessage({ id: "mismo-id", position: 2, text: "El wifi del salón no funciona" }),
     ];
-    const rows = await classifyV4(duplicated, { dictionary, templates: catalog });
+    const rows = await classifyV4(duplicated, { dictionary, templates: catalog, senderCatalog: teacherCatalog });
     assert.equal(rows.length, 1);
   });
 
